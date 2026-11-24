@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v23';
+const CACHE_NAME = 'pod-retur-v24';
 
 const LOCAL_ASSETS = [
   './',
@@ -49,8 +49,10 @@ self.addEventListener('fetch', (event) => {
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseToCache = networkResponse.clone();
+            const rootResponseToCache = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put('./index.html', responseToCache);
+              cache.put('./', rootResponseToCache);
             });
           }
           return networkResponse;
@@ -87,4 +89,3 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
-
