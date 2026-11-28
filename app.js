@@ -3,8 +3,10 @@ const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
+const SECRET_UNLOCK_KEY = 'pod_retur_v2_unlocked';
 
 const state = {
+  isV2Unlocked: false,
   mode: '1chat', // '1chat' (default) | '3day'
   baseImg: null,
   baseMetrics: null,
@@ -97,7 +99,8 @@ function applyDayLabels(labels) {
 }
 
 function setAppMode(newMode) {
-  state.mode = newMode === '3day' ? '3day' : '1chat';
+  const targetMode = state.isV2Unlocked && newMode === '3day' ? '3day' : '1chat';
+  state.mode = targetMode;
   const is3Day = state.mode === '3day';
 
   ui.tabMode1Chat.classList.toggle('active', !is3Day);
@@ -113,6 +116,40 @@ function setAppMode(newMode) {
   }
 
   checkReady();
+}
+
+function applyV2Visibility(unlocked) {
+  state.isV2Unlocked = Boolean(unlocked);
+  ui.modeSwitcher.classList.toggle('hidden', !state.isV2Unlocked);
+
+  if (!state.isV2Unlocked) {
+    setAppMode('1chat');
+  }
+}
+
+function setupSecretTrigger() {
+  let tapCount = 0;
+  let lastTapTime = 0;
+
+  ui.secretLogoTrigger.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - lastTapTime > 1500) {
+      tapCount = 0;
+    }
+    tapCount += 1;
+    lastTapTime = now;
+
+    if (tapCount >= 5) {
+      tapCount = 0;
+      const nextState = !state.isV2Unlocked;
+      try {
+        localStorage.setItem(SECRET_UNLOCK_KEY, String(nextState));
+      } catch (err) {
+        // Abaikan jika storage dibatasi
+      }
+      applyV2Visibility(nextState);
+    }
+  });
 }
 
 // Komponen Input Sync (Number + Slider + Plus/Minus)
@@ -175,6 +212,8 @@ function updateNetworkStatus(notifyUser = false) {
 
 function init() {
   ui = {
+    secretLogoTrigger: document.getElementById('secretLogoTrigger'),
+    modeSwitcher: document.getElementById('modeSwitcher'),
     tabMode1Chat: document.getElementById('tabMode1Chat'),
     tabMode3Day: document.getElementById('tabMode3Day'),
     labelUploadBase: document.getElementById('labelUploadBase'),
@@ -214,6 +253,9 @@ function init() {
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
   }
+
+  // Pemicu rahasia ketuk 5x logo J&T (silent)
+  setupSecretTrigger();
 
   // Mode tabs (Kiri: mode 1 chat default, Kanan: mode 3 hari)
   ui.tabMode1Chat.addEventListener('click', () => setAppMode('1chat'));
@@ -294,7 +336,14 @@ function init() {
   ui.toggleLock.addEventListener('change', handleLock);
   handleLock({ target: ui.toggleLock });
 
-  // Set mode awal ke 1chat
+  // Pulihkan status unlock v2 dari localStorage (default tersembunyi)
+  let savedUnlock = false;
+  try {
+    savedUnlock = localStorage.getItem(SECRET_UNLOCK_KEY) === 'true';
+  } catch (err) {
+    savedUnlock = false;
+  }
+  applyV2Visibility(savedUnlock);
   setAppMode('1chat');
 
   // Download listeners
