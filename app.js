@@ -278,11 +278,11 @@ function init() {
   }
 
   if (savedState) {
-    controls.height.updateVal(savedState.height ?? 275, true);
+    controls.height.updateVal(savedState.height ?? 272, true);
     controls.sourceY.updateVal(savedState.sourceY ?? 0, true);
     controls.targetY.updateVal(savedState.targetY ?? 0, true);
   } else {
-    controls.height.updateVal(275, true);
+    controls.height.updateVal(272, true);
     controls.sourceY.updateVal(0, true);
     controls.targetY.updateVal(0, true);
   }
