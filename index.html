@@ -23,7 +23,7 @@
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
-    #finalImage {
+    .preview-img {
       -webkit-touch-callout: default;
       pointer-events: auto;
       user-select: auto;
@@ -70,7 +70,151 @@
       background-color: #f59e0b;
       box-shadow: 0 0 6px rgba(245, 158, 11, 0.75);
     }
+    /* Mode Switcher */
+    .mode-switcher {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      background-color: #020617;
+      padding: 0.35rem;
+      border-radius: 0.75rem;
+      border: 1px solid #334155;
+    }
+    .mode-tab {
+      padding: 0.55rem 0.65rem;
+      border-radius: 0.55rem;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-align: center;
+      color: #94a3b8;
+      background-color: transparent;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .mode-tab.active {
+      background-color: #dc2626;
+      color: #ffffff;
+      border-color: #ef4444;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
+    }
+    /* Layout jadwal 3 hari */
+    .schedule-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .day-label-input {
+      width: 100%;
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 0.45rem;
+      padding: 0.25rem 0.35rem;
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+    }
+    .day-label-input:focus {
+      border-color: #ef4444;
+    }
+    .time-input-box {
+      width: 100%;
+      background-color: #020617;
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+      padding: 0.35rem 0.25rem;
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .time-input-box:focus {
+      border-color: #ef4444;
+    }
+    .day-preset-select {
+      background-color: #020617;
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+      padding: 0.34rem 0.4rem;
+      color: #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      max-width: 112px;
+      text-overflow: ellipsis;
+      outline: none;
+    }
+    .day-preset-select:focus {
+      border-color: #ef4444;
+    }
+    .start-date-input {
+      background-color: #020617;
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+      padding: 0.32rem 0.35rem;
+      color: #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      min-width: 132px;
+      flex-shrink: 0;
+      outline: none;
+    }
+    .start-date-input:focus {
+      border-color: #ef4444;
+    }
+    .btn-action-sm {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1px solid #334155;
+      background-color: #1e293b;
+      color: #cbd5e1;
+      transition: background-color 0.15s ease;
+    }
+    .btn-action-sm:hover {
+      background-color: #334155;
+    }
+    .btn-download-all {
+      background-color: #dc2626;
+      border: 1px solid #ef4444;
+      color: #ffffff;
+      padding: 0.45rem 0.85rem;
+      border-radius: 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+      transition: background-color 0.15s ease;
+    }
+    .btn-download-all:hover {
+      background-color: #ef4444;
+    }
+    .btn-download-all:active {
+      background-color: #b91c1c;
+    }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    @media (max-width: 480px) {
+      .preview-grid {
+        gap: 0.5rem;
+      }
+    }
   </style>
+  <script src="./app.js" defer></script>
 </head>
 <body class="min-h-screen flex flex-col pb-16">
 
@@ -100,17 +244,29 @@
 
     <!-- PANEL 1: UPLOAD & KONTROL -->
     <section class="bg-slate-800 rounded-2xl shadow-xl overflow-hidden border border-slate-700">
-      <div class="p-4 border-b border-slate-700 bg-slate-800/50">
+      <div class="p-4 border-b border-slate-700 bg-slate-800/50 flex items-center justify-between gap-2">
         <h2 class="font-semibold text-red-400 flex items-center gap-2">
           <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M0 416c0 17.7 14.3 32 32 32l54.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 448c17.7 0 32-14.3 32-32s-14.3-32-32-32l-246.7 0c-12.3-28.3-40.5-48-73.3-48s-61 19.7-73.3 48L32 384c-17.7 0-32 14.3-32 32zm128 0a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zM320 256a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zm32-80c-32.8 0-61 19.7-73.3 48L32 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l246.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48l54.7 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-54.7 0c-12.3-28.3-40.5-48-73.3-48zM192 128a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm73.3-64C253 35.7 224.8 16 192 16s-61 19.7-73.3 48L32 64C14.3 64 0 78.3 0 96s14.3 32 32 32l86.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 128c17.7 0 32-14.3 32-32s-14.3-32-32-32L265.3 64z"/></svg>
           Panel Kontrol
         </h2>
+        <span id="detectBadge" class="text-[11px] font-mono text-slate-400 bg-slate-900 px-2.5 py-1 rounded-full border border-slate-700 hidden"></span>
       </div>
       
       <div class="p-4 space-y-5">
+        <!-- PILIHAN MODE (KIRI: mode 1 chat DEFAULT, KANAN: mode 3 hari) -->
+        <div class="mode-switcher" role="tablist" aria-label="Pilih mode POD Retur">
+          <button type="button" id="tabMode1Chat" role="tab" aria-selected="true" class="mode-tab active">
+            mode 1 chat
+          </button>
+          <button type="button" id="tabMode3Day" role="tab" aria-selected="false" class="mode-tab">
+            mode 3 hari
+          </button>
+        </div>
+
+        <!-- UPLOAD 1: FAKE CHAT & UPLOAD 2: GANTI KEPALA -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 relative overflow-hidden">
-            <label for="uploadBase" class="block text-xs text-slate-400 mb-2 font-semibold uppercase">1. Fake Chat</label>
+            <label for="uploadBase" id="labelUploadBase" class="block text-xs text-slate-400 mb-2 font-semibold uppercase">1. Fake Chat</label>
             <input type="file" id="uploadBase" accept="image/*" class="block w-full text-sm text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-red-500/10 file:text-red-400 hover:file:bg-red-500/20 cursor-pointer">
           </div>
           <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 relative overflow-hidden">
@@ -119,6 +275,52 @@
           </div>
         </div>
 
+        <!-- PENGATURAN HARI & JAM PAGI (KHUSUS MODE 3 HARI) -->
+        <div id="schedulePanel" class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-slate-300 text-sm font-semibold">Hari & Jam Chat (08:00 – 09:59)</h3>
+            <button type="button" id="btnRandomizeTime" class="btn-action-sm">
+              Acak Jam
+            </button>
+          </div>
+
+          <!-- Pemilih Hari Pertama (Akhir Selalu Today) -->
+          <div class="flex items-center justify-between gap-1.5 bg-slate-800/50 p-2 rounded-lg border border-slate-700/50">
+            <label for="dayPresetSelect" class="text-xs font-semibold text-slate-300 whitespace-nowrap">Hari 1:</label>
+            <div class="flex items-center justify-end gap-1.5 min-w-0">
+              <select id="dayPresetSelect" class="day-preset-select" aria-label="Pilih hari pertama">
+                <option value="auto_today">Otomatis</option>
+                <option value="start_0">Sunday</option>
+                <option value="start_1">Monday</option>
+                <option value="start_2">Tuesday</option>
+                <option value="start_3">Wednesday</option>
+                <option value="start_4">Thursday</option>
+                <option value="start_5">Friday</option>
+                <option value="start_6">Saturday</option>
+                <option value="custom_date">Tgl Mulai...</option>
+              </select>
+              <input type="date" id="startDateInput" aria-label="Tanggal mulai hari ke-1" class="start-date-input hidden">
+            </div>
+          </div>
+
+          <!-- 3 Kolom Hari (Label Editable + Jam Pagi) -->
+          <div class="schedule-grid">
+            <div class="bg-slate-800/50 p-2.5 rounded-lg border border-slate-700/50 text-center space-y-1.5">
+              <input type="text" id="dayInput1" aria-label="Label hari 1" class="day-label-input" value="Friday">
+              <input type="text" id="timeDay1" maxlength="5" aria-label="Jam chat hari 1" class="time-input-box" value="08:15">
+            </div>
+            <div class="bg-slate-800/50 p-2.5 rounded-lg border border-slate-700/50 text-center space-y-1.5">
+              <input type="text" id="dayInput2" aria-label="Label hari 2" class="day-label-input" value="Yesterday">
+              <input type="text" id="timeDay2" maxlength="5" aria-label="Jam chat hari 2" class="time-input-box" value="08:08">
+            </div>
+            <div class="bg-slate-800/50 p-2.5 rounded-lg border border-slate-700/50 text-center space-y-1.5">
+              <input type="text" id="dayInput3" aria-label="Label hari 3" class="day-label-input" value="Today">
+              <input type="text" id="timeDay3" maxlength="5" aria-label="Jam chat hari 3" class="time-input-box" value="09:39">
+            </div>
+          </div>
+        </div>
+
+        <!-- PRESISI POTONGAN KEPALA -->
         <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 transition-all duration-300">
           <div class="flex justify-between items-center">
             <h3 class="text-slate-300 text-sm font-semibold">Presisi Potongan</h3>
@@ -178,23 +380,57 @@
     </section>
 
     <!-- Canvas Tersembunyi -->
-    <canvas id="hiddenCanvas" class="hidden"></canvas>
+    <canvas id="canvasFile1" class="hidden"></canvas>
+    <canvas id="canvasFile2" class="hidden"></canvas>
+    <canvas id="canvasSingle" class="hidden"></canvas>
 
-    <!-- PANEL 2: AREA HASIL EKSPOR -->
-    <section id="exportSection" class="bg-red-900/20 border-2 border-red-500/50 rounded-2xl p-4 text-center hidden">
+    <!-- PANEL 2A: HASIL MODE 1 CHAT (1 FILE GANTI KEPALA) -->
+    <section id="exportSection1Chat" class="bg-red-900/20 border-2 border-red-500/50 rounded-2xl p-4 text-center hidden">
       <div class="flex items-center justify-between mb-3 border-b border-red-500/30 pb-3">
         <h2 class="font-bold text-red-400 text-sm flex items-center gap-2">
           <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>
           Hasil Gambar
         </h2>
-        <button type="button" id="btnDownload" class="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-[11px] px-3 py-1.5 rounded font-bold uppercase tracking-wide flex items-center gap-1.5 shadow-md border border-red-500 transition-colors">
+        <button type="button" id="btnDownloadSingle" class="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-[11px] px-3 py-1.5 rounded font-bold uppercase tracking-wide flex items-center gap-1.5 shadow-md border border-red-500 transition-colors">
           <svg aria-hidden="true" class="w-3.5 h-3.5 fill-current" viewBox="0 0 512 512"><path d="M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 242.7-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7 288 32zM64 352c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-101.5 0-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352 64 352zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
           Download
         </button>
       </div>
 
       <div class="flex justify-center">
-        <img id="finalImage" class="max-w-full rounded-lg shadow-2xl border border-slate-600 max-h-[70vh] object-contain bg-slate-900 cursor-pointer" alt="Hasil Render POD Retur">
+        <img id="finalImageSingle" class="preview-img max-w-full rounded-lg shadow-2xl border border-slate-600 max-h-[70vh] object-contain bg-slate-900 cursor-pointer" alt="Hasil Render POD Retur">
+      </div>
+    </section>
+
+    <!-- PANEL 2B: HASIL MODE 3 HARI (2 FILE + DOWNLOAD ALL) -->
+    <section id="exportSection3Day" class="bg-red-900/20 border-2 border-red-500/50 rounded-2xl p-4 text-center hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-red-500/30 pb-3">
+        <h2 class="font-bold text-red-400 text-sm flex items-center gap-2">
+          <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>
+          Hasil Gambar (2 File)
+        </h2>
+        <button type="button" id="btnDownloadAll" class="btn-download-all">
+          <svg aria-hidden="true" class="w-3.5 h-3.5 fill-current" viewBox="0 0 512 512"><path d="M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 242.7-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7 288 32zM64 352c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-101.5 0-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352 64 352zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
+          Download All
+        </button>
+      </div>
+
+      <div class="preview-grid">
+        <div class="bg-slate-900 p-2 rounded-xl border border-slate-700 flex flex-col gap-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-bold text-slate-300">File 1 (Atas)</span>
+            <button type="button" id="btnDownload1" class="btn-action-sm">Unduh 1</button>
+          </div>
+          <img id="previewImg1" class="preview-img w-full rounded-lg shadow-2xl border border-slate-600 max-h-[68vh] object-contain bg-slate-900 cursor-pointer" alt="Hasil Render POD Retur File 1">
+        </div>
+
+        <div class="bg-slate-900 p-2 rounded-xl border border-slate-700 flex flex-col gap-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-bold text-slate-300">File 2 (Bawah)</span>
+            <button type="button" id="btnDownload2" class="btn-action-sm">Unduh 2</button>
+          </div>
+          <img id="previewImg2" class="preview-img w-full rounded-lg shadow-2xl border border-slate-600 max-h-[68vh] object-contain bg-slate-900 cursor-pointer" alt="Hasil Render POD Retur File 2">
+        </div>
       </div>
     </section>
  
@@ -204,346 +440,5 @@
     </div>
 
   </main>
-
-  <script>
-    const state = {
-      baseImg: null,
-      headerImg: null,
-      height: 275,
-      sourceY: 0,
-      targetY: 0,
-      ghostingEnabled: true,
-      ghostingColor: '#ffffff'
-    };
-
-    const icons = {
-      check: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>',
-      offline: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 640 512"><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c8.4-19.3 10.6-41.4 4.8-63.3c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zM373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5L373 389.9z"/></svg>',
-      online: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 640 512"><path d="M54.2 202.9C123.2 136.7 216.8 96 320 96s196.8 40.7 265.8 106.9c12.8 12.2 33 11.8 45.2-.9s11.8-33-.9-45.2C549.7 79.5 440.4 32 320 32S90.3 79.5 9.8 156.7C-2.9 169-3.3 189.2 8.9 202s32.5 13.2 45.2 .9zM320 256c56.8 0 108.6 21.1 148.2 56c13.3 11.7 33.5 10.4 45.2-2.8s10.4-33.5-2.8-45.2C459.8 219.2 393 192 320 192s-139.8 27.2-190.5 72c-13.3 11.7-14.5 31.9-2.8 45.2s31.9 14.5 45.2 2.8c39.5-34.9 91.3-56 148.2-56zm64 160a64 64 0 1 0 -128 0 64 64 0 1 0 128 0z"/></svg>',
-      sync: '<svg aria-hidden="true" class="w-4 h-4 fill-current animate-spin" viewBox="0 0 512 512"><path d="M142.9 142.9c-17.5 17.5-30.1 38-37.8 59.8c-5.9 16.7-24.2 25.4-40.8 19.5s-25.4-24.2-19.5-40.8C55.6 150.7 73.2 122 97.6 97.6c87.2-87.2 228.3-87.5 315.8-1L455 55c6.9-6.9 17.2-8.9 26.2-5.2s14.8 12.5 14.8 22.2l0 128c0 13.3-10.7 24-24 24l-8.4 0c0 0 0 0 0 0L344 224c-9.7 0-18.5-5.8-22.2-14.8s-1.7-19.3 5.2-26.2l41.1-41.1c-62.6-61.5-163.1-61.2-225.3 1zM16 312c0-13.3 10.7-24 24-24l7.6 0 .7 0L168 288c9.7 0 18.5 5.8 22.2 14.8s1.7 19.3-5.2 26.2l-41.1 41.1c62.6 61.5 163.1 61.2 225.3-1c17.5-17.5 30.1-38 37.8-59.8c5.9-16.7 24.2-25.4 40.8-19.5s25.4 24.2 19.5 40.8c-10.8 30.6-28.4 59.3-52.9 83.8c-87.2 87.2-228.3 87.5-315.8 1L57 457c-6.9 6.9-17.2 8.9-26.2 5.2S16 449.7 16 440l0-119.6 0-.7 0-7.6z"/></svg>'
-    };
-
-    const ui = {
-      uploadBase: document.getElementById('uploadBase'),
-      uploadHeader: document.getElementById('uploadHeader'),
-      toggleLock: document.getElementById('toggleLock'),
-      lockText: document.getElementById('lockText'),
-      cropControls: document.getElementById('cropControls'),
-      canvas: document.getElementById('hiddenCanvas'),
-      exportSection: document.getElementById('exportSection'),
-      finalImage: document.getElementById('finalImage'),
-      btnDownload: document.getElementById('btnDownload'),
-      toastNotif: document.getElementById('toastNotif'),
-      networkDot: document.getElementById('networkDot'),
-      networkLabel: document.getElementById('networkLabel')
-    };
-
-    const ctx = ui.canvas.getContext('2d');
-    let controls = {};
-    let toastTimer = null;
-    let lastOnlineState = navigator.onLine;
-
-    // Komponen Input Sync (Number + Slider + Plus/Minus)
-    function setupControl(inputId, sliderId, decId, incId, stateKey) {
-      const input = document.getElementById(inputId);
-      const slider = document.getElementById(sliderId);
-      const btnDec = document.getElementById(decId);
-      const btnInc = document.getElementById(incId);
-
-      const updateVal = (newVal, force = false) => {
-        if (ui.toggleLock.checked && !force) return;
-        let num = parseInt(newVal, 10) || 0;
-        
-        const min = parseInt(slider.min, 10);
-        const max = parseInt(slider.max, 10);
-        if (num < min) num = min;
-        if (num > max) num = max;
-
-        input.value = num;
-        slider.value = num;
-        state[stateKey] = num;
-        
-        try {
-          localStorage.setItem('pod_retur_state', JSON.stringify({
-            height: state.height,
-            sourceY: state.sourceY,
-            targetY: state.targetY
-          }));
-        } catch (err) {
-          console.warn('Gagal menyimpan preferensi lokal:', err);
-        }
-        
-        render();
-      };
-
-      input.addEventListener('input', (e) => updateVal(e.target.value));
-      slider.addEventListener('input', (e) => updateVal(e.target.value));
-      btnDec.addEventListener('click', () => updateVal(parseInt(input.value, 10) - 1));
-      btnInc.addEventListener('click', () => updateVal(parseInt(input.value, 10) + 1));
-      
-      return { input, slider, btnDec, btnInc, updateVal };
-    }
-
-    function updateNetworkStatus(notifyUser = false) {
-      const isOnline = navigator.onLine;
-      ui.networkDot.className = isOnline
-        ? 'status-dot status-dot-online'
-        : 'status-dot status-dot-offline';
-      ui.networkLabel.textContent = isOnline ? 'Online' : 'Offline';
-
-      if (notifyUser && isOnline !== lastOnlineState) {
-        if (isOnline) {
-          showToast(`${icons.online} Koneksi kembali pulih`, false);
-        } else {
-          showToast(`${icons.offline} Anda sedang offline (Mode PWA aktif)`, true);
-        }
-      }
-      lastOnlineState = isOnline;
-    }
-
-    function init() {
-      // Minta browser mempertahankan storage offline
-      if (navigator.storage && navigator.storage.persist) {
-        navigator.storage.persist().catch(() => {});
-      }
-
-      ui.uploadBase.addEventListener('change', (e) => handleUpload(e, 'base'));
-      ui.uploadHeader.addEventListener('change', (e) => handleUpload(e, 'header'));
-
-      controls.height = setupControl('valHeight', 'sliderHeight', 'decHeight', 'incHeight', 'height');
-      controls.sourceY = setupControl('valSourceY', 'sliderSourceY', 'decSourceY', 'incSourceY', 'sourceY');
-      controls.targetY = setupControl('valTargetY', 'sliderTargetY', 'decTargetY', 'incTargetY', 'targetY');
-
-      let savedState = null;
-      try {
-        savedState = JSON.parse(localStorage.getItem('pod_retur_state'));
-      } catch (err) {
-        savedState = null;
-      }
-
-      if (savedState) {
-        controls.height.updateVal(savedState.height ?? 275, true);
-        controls.sourceY.updateVal(savedState.sourceY ?? 0, true);
-        controls.targetY.updateVal(savedState.targetY ?? 0, true);
-      } else {
-        controls.height.updateVal(275, true);
-        controls.sourceY.updateVal(0, true);
-        controls.targetY.updateVal(0, true);
-      }
-
-      ui.toggleLock.addEventListener('change', handleLock);
-      handleLock({ target: ui.toggleLock });
-
-      ui.btnDownload.addEventListener('click', downloadImage);
-
-      // Inisialisasi & pantau status jaringan berlapis
-      updateNetworkStatus(false);
-      window.addEventListener('offline', () => updateNetworkStatus(true));
-      window.addEventListener('online', () => updateNetworkStatus(true));
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          updateNetworkStatus(true);
-        }
-      });
-
-      // Registrasi Service Worker dengan pembaruan aman
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').then((reg) => {
-            reg.addEventListener('updatefound', () => {
-              const newWorker = reg.installing;
-              if (!newWorker) return;
-
-              newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  // Jika sedang mengedit gambar, jangan reload paksa agar pekerjaan tidak hilang
-                  if (state.baseImg || state.headerImg) {
-                    showToast(`${icons.sync} Update tersedia. Simpan gambar lalu muat ulang.`, false);
-                  } else {
-                    newWorker.postMessage({ type: 'SKIP_WAITING' });
-                    showToast(`${icons.sync} Memperbarui aplikasi...`, false);
-                  }
-                }
-              });
-            });
-          }).catch((err) => {
-            console.error('Registrasi Service Worker gagal:', err);
-          });
-
-          let refreshing = false;
-          navigator.serviceWorker.addEventListener('controllerchange', () => {
-            if (refreshing) return;
-            refreshing = true;
-            window.location.reload();
-          });
-        });
-      }
-    }
-
-    function handleLock(e) {
-      const isLocked = e.target.checked;
-      ui.lockText.textContent = isLocked ? 'LOCKED' : 'UNLOCKED';
-      ui.lockText.className = isLocked
-        ? 'text-xs font-bold uppercase tracking-wider text-red-400'
-        : 'text-xs font-bold uppercase tracking-wider text-slate-400';
-
-      if (isLocked) {
-        ui.cropControls.classList.add('hidden');
-      } else {
-        ui.cropControls.classList.remove('hidden');
-      }
-
-      ['height', 'sourceY', 'targetY'].forEach(key => {
-        const { input, slider, btnDec, btnInc } = controls[key];
-        input.disabled = isLocked;
-        slider.disabled = isLocked;
-        btnDec.disabled = isLocked;
-        btnInc.disabled = isLocked;
-      });
-    }
-
-    function compressImage(file, maxWidth = 1080, quality = 0.80) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onerror = () => reject(new Error('Format gambar tidak valid.'));
-          img.onload = () => {
-            if (img.width <= maxWidth) {
-              resolve(img);
-              return;
-            }
-
-            const canvas = document.createElement('canvas');
-            const scale = maxWidth / img.width;
-            canvas.width = maxWidth;
-            canvas.height = Math.round(img.height * scale);
-
-            const tempCtx = canvas.getContext('2d');
-            tempCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-            const compressedImg = new Image();
-            compressedImg.onload = () => resolve(compressedImg);
-            compressedImg.src = canvas.toDataURL('image/jpeg', quality);
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function handleUpload(event, type) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      try {
-        const img = await compressImage(file, 1080, 0.80);
-        if (type === 'base') {
-          state.baseImg = img;
-        } else {
-          state.headerImg = img;
-        }
-        checkReady();
-      } catch (err) {
-        console.error('Gagal memproses gambar:', err);
-        alert('Gagal memproses gambar. Coba file lain.');
-      }
-    }
-
-    function checkReady() {
-      if (state.baseImg) {
-        ui.exportSection.classList.remove('hidden');
-        ui.exportSection.classList.add('flex', 'flex-col');
-        render();
-      }
-    }
-
-    function render() {
-      if (!state.baseImg) return;
-
-      const bw = state.baseImg.width;
-      const bh = state.baseImg.height;
-
-      ui.canvas.width = bw;
-      ui.canvas.height = bh;
-
-      ctx.drawImage(state.baseImg, 0, 0, bw, bh);
-
-      if (state.ghostingEnabled) {
-        ctx.fillStyle = state.ghostingColor;
-        ctx.fillRect(0, 0, bw, state.targetY + state.height);
-      }
-
-      if (state.headerImg) {
-        const cropH = state.height;
-        const scaleH = bw / state.headerImg.width;
-        const sourceH = cropH / scaleH;
-
-        ctx.drawImage(
-          state.headerImg,
-          0, state.sourceY, state.headerImg.width, sourceH,
-          0, state.targetY, bw, cropH
-        );
-      }
-
-      ui.finalImage.src = ui.canvas.toDataURL('image/jpeg', 0.75);
-    }
-
-    function showToast(customMessage = null, isWarning = false) {
-      if (toastTimer) {
-        clearTimeout(toastTimer);
-      }
-
-      ui.toastNotif.innerHTML = customMessage || `${icons.check} Tersimpan!`;
-      ui.toastNotif.className = isWarning 
-        ? 'fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-600 text-white px-5 py-2.5 rounded-full shadow-xl text-sm font-bold tracking-wide transition-opacity duration-300 z-[100] flex items-center gap-2'
-        : 'fixed bottom-20 left-1/2 -translate-x-1/2 bg-emerald-600 text-white px-5 py-2.5 rounded-full shadow-xl text-sm font-bold tracking-wide transition-opacity duration-300 z-[100] flex items-center gap-2';
-
-      ui.toastNotif.classList.remove('opacity-0');
-
-      toastTimer = setTimeout(() => {
-        ui.toastNotif.classList.add('opacity-0');
-        toastTimer = null;
-      }, 2500);
-    }
-
-    function resetApp() {
-      ui.uploadBase.value = '';
-      ui.uploadHeader.value = '';
-
-      state.baseImg = null;
-      state.headerImg = null;
-
-      ui.exportSection.classList.add('hidden');
-      ui.exportSection.classList.remove('flex', 'flex-col');
-
-      ctx.clearRect(0, 0, ui.canvas.width, ui.canvas.height);
-      ui.finalImage.src = '';
-    }
-
-    function downloadImage() {
-      ui.canvas.toBlob((blob) => {
-        if (!blob) return;
-
-        const blobUrl = URL.createObjectURL(blob);
-        const timestamp = new Date().getTime();
-        const link = document.createElement('a');
-
-        link.download = `POD_Retur_${timestamp}.jpg`;
-        link.href = blobUrl;
-
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-
-        showToast();
-        resetApp();
-      }, 'image/jpeg', 0.72);
-    }
-
-    window.addEventListener('DOMContentLoaded', init);
-  </script>
 </body>
 </html>

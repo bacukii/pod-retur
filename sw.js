@@ -1,33 +1,29 @@
-const CACHE_NAME = 'pod-retur-v24';
-
-const LOCAL_ASSETS = [
+const CACHE_NAME = 'pod-retur-v25';
+const PRECACHE_ASSETS = [
   './',
   './index.html',
+  './app.js',
   './style.css',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png',
-  './icon-512-maskable.png'
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(LOCAL_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS))
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((cacheNames) =>
-        Promise.all(
-          cacheNames
-            .filter((name) => name !== CACHE_NAME)
-            .map((name) => caches.delete(name))
-        )
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((oldKey) => caches.delete(oldKey))
       )
-      .then(() => self.clients.claim())
+    ).then(() => self.clients.claim())
   );
 });
 
@@ -38,54 +34,32 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
-    return;
-  }
+  if (event.request.method !== 'GET') return;
 
-  // Fallback navigasi SPA/PWA ke ./index.html saat offline
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseToCache = networkResponse.clone();
-            const rootResponseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put('./index.html', responseToCache);
-              cache.put('./', rootResponseToCache);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() =>
-          caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
-        )
-    );
-    return;
-  }
-
-  // Strategi Cache-First + background refresh untuk aset App Shell
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request)
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+      return fetch(event.request)
         .then((networkResponse) => {
           if (
             networkResponse &&
             networkResponse.status === 200 &&
             networkResponse.type === 'basic'
           ) {
-            const responseToCache = networkResponse.clone();
+            const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
+              cache.put(event.request, responseClone);
             });
           }
           return networkResponse;
         })
         .catch(() => {
-          console.log('[SW] Mode Offline & aset tidak ada di cache:', event.request.url);
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
         });
-
-      return cachedResponse || fetchPromise;
     })
   );
 });
