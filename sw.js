@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v33';
+const CACHE_NAME = 'pod-retur-v34';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
