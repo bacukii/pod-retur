@@ -37,6 +37,7 @@ let controls = {};
 let toastTimer = null;
 let lastOnlineState = navigator.onLine;
 let digitTemplatesCache = null;
+let swRegistration = null;
 
 function _0x4c1e(s) {
   let a = 0x6a09e667;
@@ -515,21 +516,31 @@ function init() {
   ui.btnDownload1.addEventListener('click', () => downloadSingleCanvas(ui.canvas1, 1, false));
   ui.btnDownload2.addEventListener('click', () => downloadSingleCanvas(ui.canvas2, 2, false));
 
-  // Inisialisasi & pantau status jaringan berlapis
+  // Inisialisasi & pantau status jaringan berlapis + pemicu cek update SW
   updateNetworkStatus(false);
   window.addEventListener('offline', () => updateNetworkStatus(true));
-  window.addEventListener('online', () => updateNetworkStatus(true));
+  window.addEventListener('online', () => {
+    updateNetworkStatus(true);
+    if (swRegistration) swRegistration.update().catch(() => {});
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       updateNetworkStatus(true);
+      if (swRegistration) swRegistration.update().catch(() => {});
     }
   });
 
-  // Registrasi Service Worker dengan pembaruan otomatis
+  // Registrasi Service Worker dengan pembaruan otomatis tanpa HTTP cache
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').then((reg) => {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        swRegistration = reg;
         reg.update().catch(() => {});
+
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+
         reg.addEventListener('updatefound', () => {
           const newWorker = reg.installing;
           if (!newWorker) return;

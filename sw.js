@@ -1,4 +1,5 @@
-const CACHE_NAME = 'pod-retur-v35';
+const CACHE_NAME = 'pod-retur-v36';
+const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -16,7 +17,7 @@ self.addEventListener('install', (event) => {
       .then((cache) =>
         Promise.all(
           PRECACHE_ASSETS.map((assetUrl) =>
-            cache.add(new Request(assetUrl, { cache: 'reload' }))
+            cache.add(new Request(assetUrl, { cache: 'no-store' }))
           )
         )
       )
@@ -26,13 +27,15 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((oldKey) => caches.delete(oldKey))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((oldKey) => caches.delete(oldKey))
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -42,59 +45,56 @@ self.addEventListener('message', (event) => {
   }
 });
 
+async function fetchOnlineFirst(request) {
+  const url = new URL(request.url);
+  const isSameOrigin = url.origin === self.location.origin;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+
+  try {
+    const networkRequest = isSameOrigin
+      ? new Request(request.url, { cache: 'no-store' })
+      : request;
+
+    const networkResponse = await fetch(networkRequest, {
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+
+    if (
+      networkResponse &&
+      networkResponse.status === 200 &&
+      (networkResponse.type === 'basic' || networkResponse.type === 'cors')
+    ) {
+      const responseClone = networkResponse.clone();
+      caches.open(CACHE_NAME).then((cache) => {
+        cache.put(request, responseClone);
+      });
+    }
+
+    return networkResponse;
+  } catch (err) {
+    clearTimeout(timeoutId);
+
+    const cachedResponse = await caches.match(request, { ignoreSearch: true });
+    if (cachedResponse) {
+      return cachedResponse;
+    }
+
+    if (request.mode === 'navigate') {
+      const fallbackPage = await caches.match('./index.html');
+      if (fallbackPage) return fallbackPage;
+    }
+
+    throw err;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  const isCodeOrDoc =
-    event.request.mode === 'navigate' ||
-    url.pathname.endsWith('.html') ||
-    url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.css') ||
-    url.pathname.endsWith('manifest.json');
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  if (isCodeOrDoc) {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (
-            networkResponse &&
-            networkResponse.status === 200 &&
-            networkResponse.type === 'basic'
-          ) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() =>
-          caches.match(event.request, { ignoreSearch: true })
-            .then((cached) => cached || caches.match('./index.html'))
-        )
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((networkResponse) => {
-        if (
-          networkResponse &&
-          networkResponse.status === 200 &&
-          networkResponse.type === 'basic'
-        ) {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
-        }
-        return networkResponse;
-      });
-    })
-  );
+  event.respondWith(fetchOnlineFirst(event.request));
 });
