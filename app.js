@@ -158,6 +158,15 @@ function generateMorningTimes() {
   return result;
 }
 
+// Ambil jam referensi utama untuk Mode 1 Chat (prioritas jam di bubble reply, lalu bubble hijau)
+function getOneChatBaseTime(metrics) {
+  if (!metrics) return null;
+  if (metrics.replyBubble && metrics.replyBubble.replyTimeStr) {
+    return metrics.replyBubble.replyTimeStr;
+  }
+  return metrics.outgoingTimeStr || null;
+}
+
 // Hitung jam balasan Mode 1 Chat (+10 sampai +30 menit acak)
 function computeShiftedReplyTime(baseTimeStr) {
   let hh = 8;
@@ -406,7 +415,8 @@ function init() {
   // Tombol acak ulang menit reply pada Mode 1 Chat
   ui.btnRerollOneChat.addEventListener('click', () => {
     if (!state.baseMetrics) return;
-    const shifted = computeShiftedReplyTime(state.baseMetrics.outgoingTimeStr);
+    const baseTime = getOneChatBaseTime(state.baseMetrics);
+    const shifted = computeShiftedReplyTime(baseTime);
     state.oneChatOffsetMin = shifted.offsetMin;
     state.oneChatReplyTime = shifted.replyTime;
     updateOneChatBadge();
@@ -600,22 +610,29 @@ function compressImage(file, maxWidth = 1080, quality = 0.95) {
 // Cek apakah piksel merupakan hijau bubble outgoing WhatsApp (#D9FDD3)
 function isWhatsappGreen(r, g, b) {
   return (
-    g >= 228 &&
-    r >= 188 && r <= 238 &&
-    b >= 182 && b <= 232 &&
-    (g - r) >= 18 &&
-    (g - b) >= 22
+    g >= 226 &&
+    r >= 186 && r <= 238 &&
+    b >= 180 && b <= 232 &&
+    (g - r) >= 16 &&
+    (g - b) >= 20
   );
 }
 
-// Cek apakah piksel merupakan putih murni bubble incoming WhatsApp (#FFFFFF, tidak tembus ke wallpaper #EFEAE2)
+// Cek apakah piksel merupakan putih netral bubble incoming WhatsApp (toleran kompresi JPEG, tidak tembus wallpaper #EFEAE2)
 function isIncomingBubbleWhite(r, g, b) {
   return (
-    r >= 246 &&
-    g >= 246 &&
-    b >= 246 &&
-    Math.abs(r - b) <= 4
+    r >= 243 &&
+    g >= 243 &&
+    b >= 243 &&
+    (r - b) <= 6 &&
+    Math.abs(r - g) <= 5
   );
+}
+
+// Cek apakah piksel di dalam bubble putih merupakan tinta karakter (termasuk anti-aliasing ringan)
+function isReplyInkPixel(r, g, b) {
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  return lum < 226;
 }
 
 // Cek apakah piksel merupakan kuning banner enkripsi WhatsApp (#FFEECD)
@@ -629,12 +646,38 @@ function isEncryptionYellow(r, g, b) {
   );
 }
 
-// Buat template grid 12x16 untuk digit 0-9 dari font standar WhatsApp
+// Hitung vektor fitur & profil kontur kiri-kanan dari matriks luminansi [gridH x gridW]
+function extractDigitFeatures(vec, gridW, gridH) {
+  const leftProfile = new Float32Array(gridH);
+  const rightProfile = new Float32Array(gridH);
+
+  for (let gy = 0; gy < gridH; gy++) {
+    let firstX = gridW;
+    let lastX = -1;
+    for (let gx = 0; gx < gridW; gx++) {
+      if (vec[gy * gridW + gx] >= 0.32) {
+        if (gx < firstX) firstX = gx;
+        if (gx > lastX) lastX = gx;
+      }
+    }
+    if (lastX >= firstX) {
+      leftProfile[gy] = firstX / (gridW - 1);
+      rightProfile[gy] = lastX / (gridW - 1);
+    } else {
+      leftProfile[gy] = 0.5;
+      rightProfile[gy] = 0.5;
+    }
+  }
+
+  return { vec, leftProfile, rightProfile };
+}
+
+// Buat template grid 16x20 + profil kontur untuk digit 0-9 dari font standar WhatsApp
 function getDigitTemplates() {
   if (digitTemplatesCache) return digitTemplatesCache;
 
-  const gridW = 12;
-  const gridH = 16;
+  const gridW = 16;
+  const gridH = 20;
   const tempCanvas = document.createElement('canvas');
   tempCanvas.width = 64;
   tempCanvas.height = 64;
@@ -645,16 +688,16 @@ function getDigitTemplates() {
     tCtx.fillStyle = '#FFFFFF';
     tCtx.fillRect(0, 0, 64, 64);
     tCtx.fillStyle = '#000000';
-    tCtx.font = '500 34px Roboto, "Segoe UI", Helvetica, Arial, sans-serif';
+    tCtx.font = '500 22px Roboto, "Segoe UI", Helvetica, Arial, sans-serif';
     tCtx.textBaseline = 'top';
-    tCtx.fillText(String(d), 10, 10);
+    tCtx.fillText(String(d), 14, 14);
 
     const imgData = tCtx.getImageData(0, 0, 64, 64).data;
     let minX = 64, maxX = -1, minY = 64, maxY = -1;
     for (let y = 0; y < 64; y++) {
       for (let x = 0; x < 64; x++) {
         const lum = imgData[(y * 64 + x) * 4];
-        if (lum < 210) {
+        if (lum < 225) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -668,26 +711,46 @@ function getDigitTemplates() {
     const vec = new Float32Array(gridW * gridH);
 
     for (let gy = 0; gy < gridH; gy++) {
-      const sy = minY + Math.min(bh - 1, Math.floor(((gy + 0.5) / gridH) * bh));
+      const fy = minY + (gy / (gridH - 1)) * (bh - 1);
+      const y0 = Math.floor(fy);
+      const y1 = Math.min(63, y0 + 1);
+      const wy = fy - y0;
+
       for (let gx = 0; gx < gridW; gx++) {
-        const sx = minX + Math.min(bw - 1, Math.floor(((gx + 0.5) / gridW) * bw));
-        const lum = imgData[(sy * 64 + sx) * 4];
+        const fx = minX + (gx / (gridW - 1)) * (bw - 1);
+        const x0 = Math.floor(fx);
+        const x1 = Math.min(63, x0 + 1);
+        const wx = fx - x0;
+
+        const l00 = imgData[(y0 * 64 + x0) * 4];
+        const l10 = imgData[(y0 * 64 + x1) * 4];
+        const l01 = imgData[(y1 * 64 + x0) * 4];
+        const l11 = imgData[(y1 * 64 + x1) * 4];
+
+        const lum = (1 - wy) * ((1 - wx) * l00 + wx * l10) + wy * ((1 - wx) * l01 + wx * l11);
         vec[gy * gridW + gx] = (255 - lum) / 255;
       }
     }
 
-    templates.push({ digit: d, aspect: bw / bh, vec });
+    const feats = extractDigitFeatures(vec, gridW, gridH);
+    templates.push({
+      digit: d,
+      aspect: bw / bh,
+      vec: feats.vec,
+      leftProfile: feats.leftProfile,
+      rightProfile: feats.rightProfile
+    });
   }
 
   digitTemplatesCache = templates;
   return templates;
 }
 
-// Kenali 1 digit dari potongan blob piksel pada bubble hijau
+// Kenali 1 digit dari potongan blob piksel dengan interpolasi bilinear & profil kontur
 function classifyDigitFromBlob(data, imgW, blob) {
   const templates = getDigitTemplates();
-  const gridW = 12;
-  const gridH = 16;
+  const gridW = 16;
+  const gridH = 20;
 
   const bw = Math.max(1, blob.x2 - blob.x1 + 1);
   const bh = Math.max(1, blob.y2 - blob.y1 + 1);
@@ -697,36 +760,56 @@ function classifyDigitFromBlob(data, imgW, blob) {
     return 1;
   }
 
+  const getLum = (x, y) => {
+    const cx = Math.max(blob.x1, Math.min(blob.x2, x));
+    const cy = Math.max(blob.y1, Math.min(blob.y2, y));
+    const idx = (cy * imgW + cx) * 4;
+    return 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+  };
+
   let minLum = 255;
   let maxLum = 0;
   for (let y = blob.y1; y <= blob.y2; y++) {
     for (let x = blob.x1; x <= blob.x2; x++) {
-      const idx = (y * imgW + x) * 4;
-      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      const lum = getLum(x, y);
       if (lum < minLum) minLum = lum;
       if (lum > maxLum) maxLum = lum;
     }
   }
 
-  const lumSpan = Math.max(20, maxLum - minLum);
+  const lumSpan = Math.max(18, maxLum - minLum);
   const vec = new Float32Array(gridW * gridH);
 
   for (let gy = 0; gy < gridH; gy++) {
-    const sy = blob.y1 + Math.min(bh - 1, Math.floor(((gy + 0.5) / gridH) * bh));
+    const fy = blob.y1 + (gy / (gridH - 1)) * (bh - 1);
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(blob.y2, y0 + 1);
+    const wy = fy - y0;
+
     for (let gx = 0; gx < gridW; gx++) {
-      const sx = blob.x1 + Math.min(bw - 1, Math.floor(((gx + 0.5) / gridW) * bw));
-      const idx = (sy * imgW + sx) * 4;
-      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      const fx = blob.x1 + (gx / (gridW - 1)) * (bw - 1);
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(blob.x2, x0 + 1);
+      const wx = fx - x0;
+
+      const l00 = getLum(x0, y0);
+      const l10 = getLum(x1, y0);
+      const l01 = getLum(x0, y1);
+      const l11 = getLum(x1, y1);
+
+      const lum = (1 - wy) * ((1 - wx) * l00 + wx * l10) + wy * ((1 - wx) * l01 + wx * l11);
       vec[gy * gridW + gx] = Math.max(0, Math.min(1, (maxLum - lum) / lumSpan));
     }
   }
+
+  const feats = extractDigitFeatures(vec, gridW, gridH);
 
   let bestDigit = 0;
   let bestScore = -Infinity;
 
   for (let t = 0; t < templates.length; t++) {
     const tpl = templates[t];
-    if (tpl.digit === 1 && aspect > 0.52) continue;
+    if (tpl.digit === 1 && aspect > 0.54) continue;
 
     let dot = 0;
     let normA = 0;
@@ -736,10 +819,18 @@ function classifyDigitFromBlob(data, imgW, blob) {
       normA += vec[i] * vec[i];
       normB += tpl.vec[i] * tpl.vec[i];
     }
-
     const sim = dot / (Math.sqrt(normA * normB) || 1);
-    const aspectPenalty = Math.abs(aspect - tpl.aspect) * 0.28;
-    const score = sim - aspectPenalty;
+
+    // Bandingkan profil tepi kiri & kanan (membedakan tajam '2' vs '3' dan '5' vs '6')
+    let profileDiff = 0;
+    for (let gy = 0; gy < gridH; gy++) {
+      profileDiff += Math.abs(feats.leftProfile[gy] - tpl.leftProfile[gy]);
+      profileDiff += Math.abs(feats.rightProfile[gy] - tpl.rightProfile[gy]);
+    }
+    const profileSim = 1 - profileDiff / (gridH * 2);
+
+    const aspectPenalty = Math.abs(aspect - tpl.aspect) * 0.25;
+    const score = sim * 0.65 + profileSim * 0.35 - aspectPenalty;
 
     if (score > bestScore) {
       bestScore = score;
@@ -750,13 +841,31 @@ function classifyDigitFromBlob(data, imgW, blob) {
   return bestDigit;
 }
 
-// Ekstrak jam HH:MM dari kumpulan blob di sudut kanan bawah bubble hijau
-function recognizeOutgoingTimeFromBlobs(data, imgW, digitBlobs) {
+// Ekstrak jam HH:MM dari kumpulan blob (mendukung bubble hijau maupun bubble putih)
+function recognizeTimeFromBlobs(data, imgW, digitBlobs, isInkFn) {
   if (!digitBlobs || digitBlobs.length < 4) return null;
 
-  const maxH = Math.max(...digitBlobs.map((b) => b.y2 - b.y1 + 1));
+  // Pecah blob yang terlalu lebar (misal 2 digit menempel pada gambar resolusi rendah)
+  const expanded = [];
+  const heights = digitBlobs.map((b) => b.y2 - b.y1 + 1).sort((a, b) => a - b);
+  const medianH = heights[Math.floor(heights.length / 2)] || 10;
 
-  const numericBlobs = digitBlobs.filter((b) => {
+  for (let i = 0; i < digitBlobs.length; i++) {
+    const b = digitBlobs[i];
+    const bw = b.x2 - b.x1 + 1;
+    const bh = b.y2 - b.y1 + 1;
+    if (bh >= medianH * 0.72 && bw > bh * 0.95 && bw <= bh * 1.65) {
+      const midX = Math.floor((b.x1 + b.x2) / 2);
+      expanded.push({ x1: b.x1, x2: midX, y1: b.y1, y2: b.y2 });
+      expanded.push({ x1: midX + 1, x2: b.x2, y1: b.y1, y2: b.y2 });
+    } else {
+      expanded.push(b);
+    }
+  }
+
+  const maxH = Math.max(...expanded.map((b) => b.y2 - b.y1 + 1));
+
+  const numericBlobs = expanded.filter((b) => {
     const bh = b.y2 - b.y1 + 1;
     if (bh < maxH * 0.72) return false;
 
@@ -766,7 +875,7 @@ function recognizeOutgoingTimeFromBlobs(data, imgW, digitBlobs) {
     for (let y = midY1; y <= midY2; y++) {
       for (let x = b.x1; x <= b.x2; x++) {
         const idx = (y * imgW + x) * 4;
-        if (!isWhatsappGreen(data[idx], data[idx + 1], data[idx + 2])) {
+        if (isInkFn(data[idx], data[idx + 1], data[idx + 2])) {
           midInk++;
         }
       }
@@ -789,16 +898,16 @@ function recognizeOutgoingTimeFromBlobs(data, imgW, digitBlobs) {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-// Deteksi bubble putih balasan di bawah bubble hijau + koordinat presisi jamnya
+// Deteksi bubble putih balasan di bawah bubble hijau + koordinat & angka jam aslinya
 function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY, outgoingTimeBox) {
   const scanStartY = bubbleBottom + Math.round(6 * scale);
   const scanEndY = footerTopY - Math.round(12 * scale);
-  if (scanEndY <= scanStartY + Math.round(28 * scale)) return null;
+  if (scanEndY <= scanStartY + Math.round(24 * scale)) return null;
 
   const leftSearchStart = Math.round(20 * scale);
   const leftMaxBound = Math.round(bw * 0.34);
   const rightSearchEnd = Math.round(bw * 0.90);
-  const minTotalWhitePerRow = Math.round(80 * scale);
+  const minTotalWhitePerRow = Math.round(65 * scale);
 
   let replyTop = -1;
   let replyBottom = -1;
@@ -823,14 +932,14 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     }
   }
 
-  if (replyTop === -1 || replyBottom - replyTop < Math.round(28 * scale)) {
+  if (replyTop === -1 || replyBottom - replyTop < Math.round(24 * scale)) {
     return null;
   }
 
-  // 1. Pindai batas kiri bubble putih (median mengabaikan ekor kecil di kiri atas)
+  // 1. Pindai batas kiri bubble putih pada baris tengah
+  const yStartBounds = replyTop + Math.max(2, Math.round(3 * scale));
+  const yEndBounds = Math.max(yStartBounds + 4, replyBottom - Math.max(2, Math.round(3 * scale)));
   const rowLefts = [];
-  const yStartBounds = replyTop + Math.round(2 * scale);
-  const yEndBounds = replyBottom - Math.round(2 * scale);
 
   for (let y = yStartBounds; y <= yEndBounds; y++) {
     for (let x = leftSearchStart; x < Math.round(bw * 0.55) - 2; x++) {
@@ -853,17 +962,13 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     ? rowLefts[Math.floor(rowLefts.length / 2)]
     : Math.round(52 * scale);
 
-  // 2. Pindai batas kanan bubble putih DARI KIRI KE KANAN mulai dari replyLeft
-  // Berhenti begitu keluar ke wallpaper (nonWhiteRun >= 24px) agar tidak melompat ke doodle wallpaper
+  // 2. Pindai batas kanan bubble putih per baris dari replyLeft ke kanan
   const rowRights = [];
-  const maxGapInsideBubble = Math.max(12, Math.round(24 * scale));
+  const maxNonWhiteRun = Math.max(5, Math.round(10 * scale));
 
   for (let y = yStartBounds; y <= yEndBounds; y++) {
     let startX = -1;
-    const searchFrom = Math.max(leftSearchStart, replyLeft - Math.round(14 * scale));
-    const searchTo = Math.min(rightSearchEnd, replyLeft + Math.round(18 * scale));
-
-    for (let x = searchFrom; x <= searchTo; x++) {
+    for (let x = replyLeft; x <= Math.min(rightSearchEnd, replyLeft + Math.round(16 * scale)); x++) {
       const idx = (y * bw + x) * 4;
       if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
         startX = x;
@@ -882,24 +987,25 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
         nonWhiteRun = 0;
       } else {
         nonWhiteRun++;
-        if (nonWhiteRun >= maxGapInsideBubble) {
+        if (nonWhiteRun >= maxNonWhiteRun) {
           break;
         }
       }
     }
 
-    if (lastWhiteX > replyLeft + Math.round(50 * scale)) {
+    if (lastWhiteX > replyLeft + Math.round(45 * scale)) {
       rowRights.push(lastWhiteX);
     }
   }
 
+  rowRights.sort((a, b) => a - b);
   const replyRight = rowRights.length
-    ? Math.max(...rowRights)
+    ? rowRights[Math.floor(rowRights.length / 2)]
     : Math.round(315 * scale);
 
   // Sampel warna putih bersih di dalam bubble reply
-  const sampleX = Math.min(replyRight - 10, replyLeft + Math.round(14 * scale));
-  const sampleY = Math.min(replyBottom - 6, replyTop + Math.round(8 * scale));
+  const sampleX = Math.min(replyRight - 4, replyLeft + Math.round(12 * scale));
+  const sampleY = Math.min(replyBottom - 3, replyTop + Math.round(5 * scale));
   const sIdx = (sampleY * bw + sampleX) * 4;
   const replyBgColor = isIncomingBubbleWhite(data[sIdx], data[sIdx + 1], data[sIdx + 2])
     ? `rgb(${data[sIdx]}, ${data[sIdx + 1]}, ${data[sIdx + 2]})`
@@ -907,16 +1013,18 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
 
   // 3. Pindai khusus kotak jam (HH:MM) di sudut kanan bawah bubble reply
   const outW = outgoingTimeBox
-    ? Math.max(Math.round(48 * scale), outgoingTimeBox.x2 - outgoingTimeBox.x1)
-    : Math.round(62 * scale);
+    ? Math.max(Math.round(64 * scale), outgoingTimeBox.x2 - outgoingTimeBox.x1)
+    : Math.round(68 * scale);
   const outH = outgoingTimeBox
-    ? Math.max(Math.round(14 * scale), outgoingTimeBox.y2 - outgoingTimeBox.y1)
-    : Math.round(18 * scale);
+    ? Math.max(Math.round(16 * scale), outgoingTimeBox.y2 - outgoingTimeBox.y1)
+    : Math.round(20 * scale);
 
-  const rScanTop = Math.max(replyTop + Math.round(8 * scale), replyBottom - Math.round(36 * scale));
-  const rScanBottom = Math.max(rScanTop + 6, replyBottom - Math.round(4 * scale));
-  const rScanLeft = Math.max(replyLeft + Math.round(16 * scale), replyRight - Math.round(outW + 46 * scale));
-  const rScanRight = Math.max(rScanLeft + 10, replyRight - Math.round(4 * scale));
+  // Jaga margin dalam kanan bubble (>= 5 * scale) agar tepi/bayangan sudut bubble tidak ikut terpindai
+  const innerRightMargin = Math.max(3, Math.round(5 * scale));
+  const rScanTop = Math.max(replyTop + Math.round(4 * scale), replyBottom - Math.round(outH + 14 * scale));
+  const rScanBottom = Math.max(rScanTop + 4, replyBottom - Math.max(2, Math.round(3 * scale)));
+  const rScanLeft = Math.max(replyLeft + Math.round(10 * scale), replyRight - Math.round(outW + 52 * scale));
+  const rScanRight = Math.max(rScanLeft + 6, replyRight - innerRightMargin);
 
   const rBlobs = [];
   let curBlob = null;
@@ -929,7 +1037,7 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     for (let y = rScanTop; y <= rScanBottom; y++) {
       const idx = (y * bw + x) * 4;
       const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      if (!isIncomingBubbleWhite(r, g, b)) {
+      if (isReplyInkPixel(r, g, b)) {
         inkPixels++;
         if (y < colTop) colTop = y;
         if (y > colBot) colBot = y;
@@ -951,22 +1059,25 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
   }
   if (curBlob) rBlobs.push(curBlob);
 
-  // Filter hanya blob pada garis baseline jam di bagian bawah bubble
+  // Filter hanya blob pada garis baseline jam di bagian bawah bubble (abaikan pinggir kanan bubble)
   const baselineBlobs = rBlobs.filter(
     (b) =>
+      b.x2 <= replyRight - innerRightMargin &&
       b.y2 >= replyBottom - Math.round(22 * scale) &&
-      b.y2 <= replyBottom - Math.round(4 * scale) &&
+      b.y2 <= replyBottom - Math.max(2, Math.round(3 * scale)) &&
       (b.y2 - b.y1) <= Math.round(outH * 1.45)
   );
 
   let replyTimeBox;
-  let leftNeighborGap = Math.round(14 * scale);
+  let replyTimeStr = null;
+  let leftNeighborGap = Math.round(16 * scale);
 
   if (baselineBlobs.length >= 3) {
     const selected = [baselineBlobs[baselineBlobs.length - 1]];
     const maxRight = selected[0].x2;
     const refBottomY = selected[0].y2;
-    const maxAllowedWidth = Math.round(outW * 1.12);
+    const maxTimestampWidth = Math.max(Math.round(88 * scale), Math.round(outW * 1.25));
+    const maxCharGap = Math.max(5, Math.round(11 * scale));
 
     for (let i = baselineBlobs.length - 2; i >= 0; i--) {
       const candidate = baselineBlobs[i];
@@ -977,10 +1088,10 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
 
       if (
         selected.length < 5 &&
-        gap <= Math.round(10 * scale) &&
-        totalW <= maxAllowedWidth &&
-        candH <= Math.round(outH * 1.22) &&
-        baselineDiff <= Math.round(4 * scale)
+        gap <= maxCharGap &&
+        totalW <= maxTimestampWidth &&
+        candH <= Math.round(outH * 1.25) &&
+        baselineDiff <= Math.max(3, Math.round(4 * scale))
       ) {
         selected.unshift(candidate);
       } else {
@@ -989,6 +1100,8 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
       }
     }
 
+    replyTimeStr = recognizeTimeFromBlobs(data, bw, selected, isReplyInkPixel);
+
     replyTimeBox = {
       x1: Math.min(...selected.map((b) => b.x1)),
       x2: Math.max(...selected.map((b) => b.x2)),
@@ -996,7 +1109,7 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
       y2: Math.max(...selected.map((b) => b.y2))
     };
   } else {
-    const rightPad = Math.round(17 * scale);
+    const rightPad = Math.round(16 * scale);
     const botPad = Math.round(13 * scale);
     replyTimeBox = {
       x1: replyRight - rightPad - outW,
@@ -1006,13 +1119,13 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     };
   }
 
-  // Sampel warna tinta abu-abu asli hanya dari area jam yang sudah terisolasi
+  // Sampel warna tinta abu-abu asli hanya dari piksel tinta di dalam replyTimeBox
   const inkSamples = [];
   for (let y = replyTimeBox.y1; y <= replyTimeBox.y2; y++) {
     for (let x = replyTimeBox.x1; x <= replyTimeBox.x2; x++) {
       const idx = (y * bw + x) * 4;
       const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      if (!isIncomingBubbleWhite(r, g, b)) {
+      if (isReplyInkPixel(r, g, b)) {
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         inkSamples.push({ r, g, b, lum });
       }
@@ -1020,9 +1133,9 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
   }
 
   let replyTimeInkColor = 'rgb(102, 119, 129)';
-  if (inkSamples.length >= 6) {
+  if (inkSamples.length >= 4) {
     inkSamples.sort((a, b) => a.lum - b.lum);
-    const coreCount = Math.max(4, Math.floor(inkSamples.length * 0.28));
+    const coreCount = Math.max(3, Math.floor(inkSamples.length * 0.30));
     let sumR = 0, sumG = 0, sumB = 0;
     for (let i = 0; i < coreCount; i++) {
       sumR += inkSamples[i].r;
@@ -1040,6 +1153,7 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     replyBgColor,
     replyTimeBox,
     replyTimeInkColor,
+    replyTimeStr,
     leftNeighborGap
   };
 }
@@ -1153,29 +1267,43 @@ function analyzeBaseScreenshot(img) {
   }
   if (currentBlob) blobs.push(currentBlob);
 
-  const tickZoneLeft = bubbleRight - Math.round(77 * scale);
-  const timeZoneLeft = bubbleRight - Math.round(170 * scale);
+  // Pisahkan ikon centang dari 4 digit jam abu-abu gelap
+  const nonTickBlobs = blobs.filter((b) => {
+    const cx = Math.floor((b.x1 + b.x2) / 2);
+    if (cx >= bubbleRight - Math.round(56 * scale)) return false;
+    if (cx < bubbleRight - Math.round(170 * scale)) return false;
 
-  const digitBlobs = blobs.filter((b) => {
-    const cx = (b.x1 + b.x2) / 2;
-    return cx >= timeZoneLeft && cx < tickZoneLeft;
+    let coloredInk = 0;
+    let totalInk = 0;
+    for (let y = b.y1; y <= b.y2; y++) {
+      for (let x = b.x1; x <= b.x2; x++) {
+        const [r, g, bVal] = getPixel(x, y);
+        if (!isWhatsappGreen(r, g, bVal)) {
+          totalInk++;
+          if ((g - r) >= 24 || (bVal - r) >= 30) {
+            coloredInk++;
+          }
+        }
+      }
+    }
+    return totalInk > 0 && coloredInk / totalInk < 0.45;
   });
 
-  // Kenali angka HH:MM asli dari bubble hijau secara otomatis
-  const outgoingTimeStr = recognizeOutgoingTimeFromBlobs(data, bw, digitBlobs);
+  const isOutgoingInk = (r, g, b) => !isWhatsappGreen(r, g, b);
+  const outgoingTimeStr = recognizeTimeFromBlobs(data, bw, nonTickBlobs, isOutgoingInk);
 
   let timeBox;
-  if (digitBlobs.length >= 3) {
+  if (nonTickBlobs.length >= 3) {
     timeBox = {
-      x1: Math.min(...digitBlobs.map((b) => b.x1)),
-      x2: Math.max(...digitBlobs.map((b) => b.x2)),
-      y1: Math.min(...digitBlobs.map((b) => b.y1)),
-      y2: Math.max(...digitBlobs.map((b) => b.y2))
+      x1: Math.min(...nonTickBlobs.map((b) => b.x1)),
+      x2: Math.max(...nonTickBlobs.map((b) => b.x2)),
+      y1: Math.min(...nonTickBlobs.map((b) => b.y1)),
+      y2: Math.max(...nonTickBlobs.map((b) => b.y2))
     };
   } else {
     timeBox = {
-      x1: bubbleRight - Math.round(162 * scale),
-      x2: bubbleRight - Math.round(83 * scale),
+      x1: bubbleRight - Math.round(156 * scale),
+      x2: bubbleRight - Math.round(76 * scale),
       y1: bubbleBottom - Math.round(36 * scale),
       y2: bubbleBottom - Math.round(15 * scale)
     };
@@ -1289,8 +1417,9 @@ async function handleUpload(event, type) {
       state.baseImg = img;
       state.baseMetrics = analyzeBaseScreenshot(img);
 
-      // Hitung jeda otomatis 10-30 menit untuk area reply pada Mode 1 Chat
-      const shifted = computeShiftedReplyTime(state.baseMetrics.outgoingTimeStr);
+      // Hitung jeda otomatis 10-30 menit berdasarkan jam di area reply (fallback ke bubble hijau)
+      const baseTime = getOneChatBaseTime(state.baseMetrics);
+      const shifted = computeShiftedReplyTime(baseTime);
       state.oneChatOffsetMin = shifted.offsetMin;
       state.oneChatReplyTime = shifted.replyTime;
       updateOneChatBadge();
@@ -1467,7 +1596,7 @@ function drawClonedBubbleWithTime(ctx, m, targetBubbleTopY, newTimeStr) {
   ctx.fillRect(coverX, coverY, coverW, coverH);
 
   // Gambar 4 digit jam baru dengan tinta gelap ter-sampel & bobot 500 agar tajam
-  const digitHeight = Math.max(14, timeBox.y2 - timeBox.y1);
+  const digitHeight = Math.max(10, timeBox.y2 - timeBox.y1);
   const fontSize = Math.round(digitHeight * 1.40);
   ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
   ctx.fillStyle = timeInkColor;
@@ -1643,15 +1772,15 @@ function render1ChatView() {
 
     // Jaga jarak aman dari huruf terakhir teks balasan ("Cancel") agar tidak terpotong
     const safeLeftPad = Math.min(
-      Math.round(5 * scale),
-      Math.max(1, Math.floor(((leftNeighborGap || 8) - 2) / 2))
+      Math.max(2, Math.round(5 * scale)),
+      Math.max(1, Math.floor(((leftNeighborGap || 12) - 2) / 2))
     );
     const padRight = Math.max(2, Math.round(4 * scale));
     const padY = Math.max(2, Math.round(4 * scale));
 
     const coverX = replyTimeBox.x1 - safeLeftPad;
-    const minNeededRight = replyTimeBox.x2 + Math.max(1, Math.round(2 * scale));
-    const maxCoverRight = Math.max(minNeededRight, replyRight - Math.round(3 * scale));
+    const minNeededRight = replyTimeBox.x2 + 2;
+    const maxCoverRight = Math.max(minNeededRight, replyRight - Math.max(2, Math.round(3 * scale)));
     const coverRight = Math.min(maxCoverRight, replyTimeBox.x2 + padRight);
     const coverY = replyTimeBox.y1 - padY;
     const coverW = Math.max(10, coverRight - coverX);
@@ -1662,10 +1791,10 @@ function render1ChatView() {
     ctx.fillRect(coverX, coverY, coverW, coverH);
 
     // Samakan proporsi tinggi digit dengan jam pada bubble hijau agar tipografi konsisten
-    const replyDigitH = Math.max(14, replyTimeBox.y2 - replyTimeBox.y1);
-    const outgoingDigitH = timeBox ? Math.max(14, timeBox.y2 - timeBox.y1) : replyDigitH;
+    const replyDigitH = Math.max(9, replyTimeBox.y2 - replyTimeBox.y1);
+    const outgoingDigitH = timeBox ? Math.max(9, timeBox.y2 - timeBox.y1) : replyDigitH;
     const balancedDigitH = Math.min(replyDigitH, Math.round(outgoingDigitH * 1.05));
-    const fontSize = Math.round(balancedDigitH * 1.40);
+    const fontSize = Math.max(11, Math.round(balancedDigitH * 1.40));
 
     ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
     ctx.fillStyle = replyTimeInkColor;
