@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v27';
+const CACHE_NAME = 'pod-retur-v28';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const PRECACHE_ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
+  './icon-152-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
