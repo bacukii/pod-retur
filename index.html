@@ -7,7 +7,7 @@
   <!-- PWA Meta Tags -->
   <title>POD Retur by Mitchell</title>
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#dc2626">
+  <meta name="theme-color" content="#020617">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="description" content="Tool auto-replace header POD Retur J&T">
   <meta name="mobile-web-app-capable" content="yes">
@@ -216,13 +216,128 @@
         gap: 0.5rem;
       }
     }
+    /* Layar Peringatan Aplikasi Dihapus */
+    .terminated-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at top, #450a0a 0%, #090d16 58%, #020617 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+    .terminated-screen.hidden {
+      display: none;
+    }
+    .terminated-card {
+      width: 100%;
+      max-width: 420px;
+      background-color: rgba(15, 23, 42, 0.94);
+      border: 2px solid rgba(239, 68, 68, 0.65);
+      border-radius: 1.25rem;
+      padding: 1.75rem 1.5rem;
+      text-align: center;
+      box-shadow: 0 25px 50px -12px rgba(220, 38, 38, 0.28);
+    }
+    .terminated-icon-wrap {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 1rem auto;
+      border-radius: 9999px;
+      background-color: rgba(220, 38, 38, 0.16);
+      border: 2px solid rgba(239, 68, 68, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f87171;
+      user-select: none;
+    }
+    .terminated-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fca5a5;
+      background-color: rgba(185, 28, 28, 0.3);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      padding: 0.25rem 0.7rem;
+      border-radius: 9999px;
+      margin-bottom: 0.75rem;
+    }
+    .pin-unlock-box {
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .pin-unlock-box.hidden {
+      display: none;
+    }
+    .pin-input-row {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+    }
+    .pin-field {
+      width: 130px;
+      background-color: #020617;
+      border: 1px solid #475569;
+      border-radius: 0.55rem;
+      padding: 0.45rem 0.65rem;
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-align: center;
+      outline: none;
+    }
+    .pin-field:focus {
+      border-color: #ef4444;
+    }
   </style>
   <script src="./app.js" defer></script>
 </head>
 <body class="min-h-screen flex flex-col pb-16">
 
+  <!-- LAYAR PERINGATAN: APLIKASI TELAH DIHAPUS -->
+  <div id="appTerminatedOverlay" class="terminated-screen" role="alertdialog" aria-modal="true" aria-labelledby="terminatedTitle">
+    <div class="terminated-card">
+      <div id="secretWarningIcon" class="terminated-icon-wrap">
+        <svg aria-hidden="true" class="w-9 h-9 fill-current" viewBox="0 0 512 512">
+          <path d="M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.3 27.7 .2 40.1S486.3 480 472 480L40 480c-14.3 0-27.6-7.7-34.7-20.1s-7-27.8 .2-40.1l216-368C228.7 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24l0 112c0 13.3 10.7 24 24 24s24-10.7 24-24l0-112c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z"/>
+        </svg>
+      </div>
+      <span class="terminated-badge">Service Discontinued • 410</span>
+      <h1 id="terminatedTitle" class="text-xl font-black text-white tracking-wide mb-2">
+        APLIKASI TELAH DIHAPUS
+      </h1>
+      <p class="text-sm text-slate-300 leading-relaxed mb-4">
+        Aplikasi ini telah dihentikan oleh developer dan tidak lagi tersedia untuk digunakan.
+      </p>
+      <div class="bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 text-[11px] font-mono text-red-400">
+        ERR_APP_TERMINATED: Access revoked by owner
+      </div>
+
+      <!-- Kotak PIN Rahasia (Muncul setelah ketuk ikon peringatan 5x) -->
+      <div id="secretPinBox" class="pin-unlock-box hidden">
+        <div class="pin-input-row">
+          <input type="password" id="secretPinInput" inputmode="numeric" maxlength="8" placeholder="••••" aria-label="Kode Akses" class="pin-field">
+          <button type="button" id="btnVerifyPin" class="bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-4 py-2 rounded-lg border border-red-500">
+            Buka
+          </button>
+        </div>
+        <span id="pinErrorMsg" class="text-[11px] text-red-400 hidden">Kode akses salah.</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Header -->
-  <header class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-50 shadow-md">
+  <header id="appHeader" class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-50 shadow-md hidden">
     <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div id="secretLogoTrigger" class="bg-red-600 p-2 rounded-lg flex items-center justify-center w-12 h-12 shadow-lg border border-red-500 select-none">
@@ -243,7 +358,7 @@
     </div>
   </header>
 
-  <main class="flex-1 max-w-4xl mx-auto w-full p-4 flex flex-col gap-6">
+  <main id="appMain" class="flex-1 max-w-4xl mx-auto w-full p-4 flex-col gap-6 hidden">
 
     <!-- PANEL 1: UPLOAD & KONTROL -->
     <section class="bg-slate-800 rounded-2xl shadow-xl overflow-hidden border border-slate-700">
@@ -387,17 +502,26 @@
     <canvas id="canvasFile2" class="hidden"></canvas>
     <canvas id="canvasSingle" class="hidden"></canvas>
 
-    <!-- PANEL 2A: HASIL MODE 1 CHAT (1 FILE GANTI KEPALA) -->
+    <!-- PANEL 2A: HASIL MODE 1 CHAT (GANTI KEPALA + JEDA REPLY 10-30 MENIT) -->
     <section id="exportSection1Chat" class="bg-red-900/20 border-2 border-red-500/50 rounded-2xl p-4 text-center hidden">
-      <div class="flex items-center justify-between mb-3 border-b border-red-500/30 pb-3">
-        <h2 class="font-bold text-red-400 text-sm flex items-center gap-2">
-          <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>
-          Hasil Gambar
-        </h2>
-        <button type="button" id="btnDownloadSingle" class="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-[11px] px-3 py-1.5 rounded font-bold uppercase tracking-wide flex items-center gap-1.5 shadow-md border border-red-500 transition-colors">
-          <svg aria-hidden="true" class="w-3.5 h-3.5 fill-current" viewBox="0 0 512 512"><path d="M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 242.7-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7 288 32zM64 352c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-101.5 0-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352 64 352zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
-          Download
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-red-500/30 pb-3">
+        <div class="flex items-center gap-2">
+          <h2 class="font-bold text-red-400 text-sm flex items-center gap-2">
+            <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>
+            Hasil Gambar
+          </h2>
+          <span id="oneChatDelayBadge" class="text-[11px] font-mono text-slate-300 bg-slate-900 px-2 py-0.5 rounded-full border border-slate-700 hidden"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnRerollOneChat" class="btn-action-sm hidden">
+            Acak Menit
+          </button>
+          <button type="button" id="btnDownloadSingle" class="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-[11px] px-3 py-1.5 rounded font-bold uppercase tracking-wide flex items-center gap-1.5 shadow-md border border-red-500 transition-colors">
+            <svg aria-hidden="true" class="w-3.5 h-3.5 fill-current" viewBox="0 0 512 512"><path d="M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 242.7-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7 288 32zM64 352c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-101.5 0-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352 64 352zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
+            Download
+          </button>
+        </div>
       </div>
 
       <div class="flex justify-center">

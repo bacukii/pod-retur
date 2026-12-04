@@ -4,13 +4,18 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 const SECRET_UNLOCK_KEY = 'pod_retur_v2_unlocked';
+const _0x7c1d = 'pod_retur_owner_session_v1';
+const _0x9f2a = 'e54a857326f367da321df1d57d332f12';
 
 const state = {
+  isOwnerVerified: false,
   isV2Unlocked: false,
   mode: '1chat', // '1chat' (default) | '3day'
   baseImg: null,
   baseMetrics: null,
   headerImg: null,
+  oneChatOffsetMin: 15,
+  oneChatReplyTime: null,
   dayLabels: ['Friday', 'Yesterday', 'Today'],
   times: ['08:15', '08:08', '09:39'],
   height: 275,
@@ -31,6 +36,104 @@ let ui = {};
 let controls = {};
 let toastTimer = null;
 let lastOnlineState = navigator.onLine;
+let digitTemplatesCache = null;
+
+function _0x4c1e(s) {
+  let a = 0x6a09e667;
+  let b = 0xbb67ae85;
+  let c = 0x3c6ef372;
+  let d = 0xa54ff53a;
+  const str = String(s || '');
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    a = Math.imul(a ^ ch, 0x9e3779b1) >>> 0;
+    b = Math.imul(b ^ ((a >>> 13) | (a << 19)), 0x85ebca77) >>> 0;
+    c = Math.imul(c ^ ((b >>> 16) | (b << 16)), 0xc2b2ae3d) >>> 0;
+    d = Math.imul(d ^ ((c >>> 11) | (c << 21)) ^ ch, 0x27d4eb2f) >>> 0;
+    a = (a + d) >>> 0;
+  }
+  return [a, b, c, d].map((v) => v.toString(16).padStart(8, '0')).join('');
+}
+
+function setOwnerAccess(verified) {
+  state.isOwnerVerified = Boolean(verified);
+  if (state.isOwnerVerified) {
+    ui.appTerminatedOverlay.classList.add('hidden');
+    ui.appHeader.classList.remove('hidden');
+    ui.appMain.classList.remove('hidden');
+    ui.appMain.classList.add('flex');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', '#dc2626');
+  } else {
+    ui.appTerminatedOverlay.classList.remove('hidden');
+    ui.appHeader.classList.add('hidden');
+    ui.appMain.classList.add('hidden');
+    ui.appMain.classList.remove('flex');
+  }
+}
+
+function setupOwnerGate() {
+  let savedSig = '';
+  try {
+    savedSig = localStorage.getItem(_0x7c1d) || '';
+  } catch (err) {
+    savedSig = '';
+  }
+
+  if (savedSig === _0x9f2a) {
+    setOwnerAccess(true);
+    return;
+  }
+
+  setOwnerAccess(false);
+
+  let warnTapCount = 0;
+  let lastWarnTap = 0;
+
+  ui.secretWarningIcon.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - lastWarnTap > 2000) {
+      warnTapCount = 0;
+    }
+    warnTapCount += 1;
+    lastWarnTap = now;
+
+    if (warnTapCount >= 5) {
+      warnTapCount = 0;
+      ui.secretPinBox.classList.remove('hidden');
+      ui.pinErrorMsg.classList.add('hidden');
+      ui.secretPinInput.value = '';
+      ui.secretPinInput.focus();
+    }
+  });
+
+  const attemptVerify = () => {
+    const raw = ui.secretPinInput.value.trim();
+    if (!raw) return;
+    const digest = _0x4c1e(raw);
+    if (digest === _0x9f2a) {
+      try {
+        localStorage.setItem(_0x7c1d, digest);
+      } catch (err) {
+        // Abaikan jika storage dibatasi
+      }
+      ui.pinErrorMsg.classList.add('hidden');
+      setOwnerAccess(true);
+    } else {
+      ui.pinErrorMsg.classList.remove('hidden');
+      ui.secretPinInput.value = '';
+      ui.secretPinInput.focus();
+    }
+  };
+
+  ui.btnVerifyPin.addEventListener('click', attemptVerify);
+  ui.secretPinInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      attemptVerify();
+    }
+  });
+}
 
 function getTodayLocalISO() {
   const now = new Date();
@@ -55,6 +158,33 @@ function generateMorningTimes() {
   return result;
 }
 
+// Hitung jam balasan Mode 1 Chat (+10 sampai +30 menit acak)
+function computeShiftedReplyTime(baseTimeStr) {
+  let hh = 8;
+  let mm = 15;
+  const match = /^(\d{1,2}):(\d{2})$/.exec((baseTimeStr || '').trim());
+  if (match) {
+    hh = Math.min(23, Math.max(0, parseInt(match[1], 10)));
+    mm = Math.min(59, Math.max(0, parseInt(match[2], 10)));
+  } else {
+    const now = new Date();
+    hh = now.getHours();
+    mm = now.getMinutes();
+  }
+
+  const offsetMin = Math.floor(Math.random() * 21) + 10; // 10 - 30 menit
+  const totalMin = (hh * 60 + mm + offsetMin) % 1440;
+  const newH = Math.floor(totalMin / 60);
+  const newM = totalMin % 60;
+  const formatted = `${String(newH).padStart(2, '0')}:${String(newM).padStart(2, '0')}`;
+
+  return {
+    baseFormatted: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
+    offsetMin,
+    replyTime: formatted
+  };
+}
+
 // Hitung 3 label hari: Hari ke-3 selalu Today, Hari ke-2 otomatis Yesterday, Hari ke-1 sesuai pilihan
 function computeLabelsFromPreset(presetValue, customDateStr) {
   const todayStr = getTodayLocalISO();
@@ -71,7 +201,6 @@ function computeLabelsFromPreset(presetValue, customDateStr) {
     return [DAY_NAMES[startDayIdx % 7], 'Yesterday', 'Today'];
   }
 
-  // custom_date: Hari 1 mengikuti tanggal pilihan, Hari 2 = Yesterday, Hari 3 = Today
   const startDate = customDateStr
     ? new Date(`${customDateStr}T12:00:00`)
     : new Date(todayDate.getTime() - 2 * msPerDay);
@@ -212,6 +341,14 @@ function updateNetworkStatus(notifyUser = false) {
 
 function init() {
   ui = {
+    appTerminatedOverlay: document.getElementById('appTerminatedOverlay'),
+    secretWarningIcon: document.getElementById('secretWarningIcon'),
+    secretPinBox: document.getElementById('secretPinBox'),
+    secretPinInput: document.getElementById('secretPinInput'),
+    btnVerifyPin: document.getElementById('btnVerifyPin'),
+    pinErrorMsg: document.getElementById('pinErrorMsg'),
+    appHeader: document.getElementById('appHeader'),
+    appMain: document.getElementById('appMain'),
     secretLogoTrigger: document.getElementById('secretLogoTrigger'),
     modeSwitcher: document.getElementById('modeSwitcher'),
     tabMode1Chat: document.getElementById('tabMode1Chat'),
@@ -238,6 +375,8 @@ function init() {
     canvasSingle: document.getElementById('canvasSingle'),
     exportSection1Chat: document.getElementById('exportSection1Chat'),
     exportSection3Day: document.getElementById('exportSection3Day'),
+    oneChatDelayBadge: document.getElementById('oneChatDelayBadge'),
+    btnRerollOneChat: document.getElementById('btnRerollOneChat'),
     finalImageSingle: document.getElementById('finalImageSingle'),
     previewImg1: document.getElementById('previewImg1'),
     previewImg2: document.getElementById('previewImg2'),
@@ -250,6 +389,9 @@ function init() {
     networkLabel: document.getElementById('networkLabel')
   };
 
+  // Cek kunci akses owner terlebih dahulu
+  setupOwnerGate();
+
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
   }
@@ -260,6 +402,17 @@ function init() {
   // Mode tabs (Kiri: mode 1 chat default, Kanan: mode 3 hari)
   ui.tabMode1Chat.addEventListener('click', () => setAppMode('1chat'));
   ui.tabMode3Day.addEventListener('click', () => setAppMode('3day'));
+
+  // Tombol acak ulang menit reply pada Mode 1 Chat
+  ui.btnRerollOneChat.addEventListener('click', () => {
+    if (!state.baseMetrics) return;
+    const shifted = computeShiftedReplyTime(state.baseMetrics.outgoingTimeStr);
+    state.oneChatOffsetMin = shifted.offsetMin;
+    state.oneChatReplyTime = shifted.replyTime;
+    updateOneChatBadge();
+    renderAll();
+    showToast(`${icons.check} Jeda diubah: +${shifted.offsetMin} mnt (${shifted.replyTime})`);
+  });
 
   // Upload listeners
   ui.uploadBase.addEventListener('change', (e) => handleUpload(e, 'base'));
@@ -362,22 +515,18 @@ function init() {
     }
   });
 
-  // Registrasi Service Worker dengan pembaruan aman
+  // Registrasi Service Worker dengan pembaruan otomatis
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
         reg.addEventListener('updatefound', () => {
           const newWorker = reg.installing;
           if (!newWorker) return;
 
           newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              if (state.baseImg || state.headerImg) {
-                showToast(`${icons.sync} Update tersedia. Simpan gambar lalu muat ulang.`, false);
-              } else {
-                newWorker.postMessage({ type: 'SKIP_WAITING' });
-                showToast(`${icons.sync} Memperbarui aplikasi...`, false);
-              }
+              newWorker.postMessage({ type: 'SKIP_WAITING' });
             }
           });
         });
@@ -459,6 +608,11 @@ function isWhatsappGreen(r, g, b) {
   );
 }
 
+// Cek apakah piksel merupakan putih bubble incoming WhatsApp (#FFFFFF)
+function isIncomingBubbleWhite(r, g, b) {
+  return r >= 246 && g >= 246 && b >= 246;
+}
+
 // Cek apakah piksel merupakan kuning banner enkripsi WhatsApp (#FFEECD)
 function isEncryptionYellow(r, g, b) {
   return (
@@ -468,6 +622,342 @@ function isEncryptionYellow(r, g, b) {
     (r - b) >= 26 &&
     (g - b) >= 16
   );
+}
+
+// Buat template grid 12x16 untuk digit 0-9 dari font standar WhatsApp
+function getDigitTemplates() {
+  if (digitTemplatesCache) return digitTemplatesCache;
+
+  const gridW = 12;
+  const gridH = 16;
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = 64;
+  tempCanvas.height = 64;
+  const tCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
+
+  const templates = [];
+  for (let d = 0; d <= 9; d++) {
+    tCtx.fillStyle = '#FFFFFF';
+    tCtx.fillRect(0, 0, 64, 64);
+    tCtx.fillStyle = '#000000';
+    tCtx.font = '500 34px Roboto, "Segoe UI", Helvetica, Arial, sans-serif';
+    tCtx.textBaseline = 'top';
+    tCtx.fillText(String(d), 10, 10);
+
+    const imgData = tCtx.getImageData(0, 0, 64, 64).data;
+    let minX = 64, maxX = -1, minY = 64, maxY = -1;
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        const lum = imgData[(y * 64 + x) * 4];
+        if (lum < 210) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    const bw = Math.max(1, maxX - minX + 1);
+    const bh = Math.max(1, maxY - minY + 1);
+    const vec = new Float32Array(gridW * gridH);
+
+    for (let gy = 0; gy < gridH; gy++) {
+      const sy = minY + Math.min(bh - 1, Math.floor(((gy + 0.5) / gridH) * bh));
+      for (let gx = 0; gx < gridW; gx++) {
+        const sx = minX + Math.min(bw - 1, Math.floor(((gx + 0.5) / gridW) * bw));
+        const lum = imgData[(sy * 64 + sx) * 4];
+        vec[gy * gridW + gx] = (255 - lum) / 255;
+      }
+    }
+
+    templates.push({ digit: d, aspect: bw / bh, vec });
+  }
+
+  digitTemplatesCache = templates;
+  return templates;
+}
+
+// Kenali 1 digit dari potongan blob piksel pada bubble hijau
+function classifyDigitFromBlob(data, imgW, blob) {
+  const templates = getDigitTemplates();
+  const gridW = 12;
+  const gridH = 16;
+
+  const bw = Math.max(1, blob.x2 - blob.x1 + 1);
+  const bh = Math.max(1, blob.y2 - blob.y1 + 1);
+  const aspect = bw / bh;
+
+  // Digit '1' jauh lebih ramping dibanding 0, 2-9
+  if (aspect < 0.44) {
+    return 1;
+  }
+
+  // Ambil rentang luminansi lokal dalam kotak digit
+  let minLum = 255;
+  let maxLum = 0;
+  for (let y = blob.y1; y <= blob.y2; y++) {
+    for (let x = blob.x1; x <= blob.x2; x++) {
+      const idx = (y * imgW + x) * 4;
+      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      if (lum < minLum) minLum = lum;
+      if (lum > maxLum) maxLum = lum;
+    }
+  }
+
+  const lumSpan = Math.max(20, maxLum - minLum);
+  const vec = new Float32Array(gridW * gridH);
+
+  for (let gy = 0; gy < gridH; gy++) {
+    const sy = blob.y1 + Math.min(bh - 1, Math.floor(((gy + 0.5) / gridH) * bh));
+    for (let gx = 0; gx < gridW; gx++) {
+      const sx = blob.x1 + Math.min(bw - 1, Math.floor(((gx + 0.5) / gridW) * bw));
+      const idx = (sy * imgW + sx) * 4;
+      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      vec[gy * gridW + gx] = Math.max(0, Math.min(1, (maxLum - lum) / lumSpan));
+    }
+  }
+
+  let bestDigit = 0;
+  let bestScore = -Infinity;
+
+  for (let t = 0; t < templates.length; t++) {
+    const tpl = templates[t];
+    if (tpl.digit === 1 && aspect > 0.52) continue;
+
+    let dot = 0;
+    let normA = 0;
+    let normB = 0;
+    for (let i = 0; i < vec.length; i++) {
+      dot += vec[i] * tpl.vec[i];
+      normA += vec[i] * vec[i];
+      normB += tpl.vec[i] * tpl.vec[i];
+    }
+
+    const sim = dot / (Math.sqrt(normA * normB) || 1);
+    const aspectPenalty = Math.abs(aspect - tpl.aspect) * 0.28;
+    const score = sim - aspectPenalty;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestDigit = tpl.digit;
+    }
+  }
+
+  return bestDigit;
+}
+
+// Ekstrak jam HH:MM dari kumpulan blob di sudut kanan bawah bubble hijau
+function recognizeOutgoingTimeFromBlobs(data, imgW, digitBlobs) {
+  if (!digitBlobs || digitBlobs.length < 4) return null;
+
+  const maxH = Math.max(...digitBlobs.map((b) => b.y2 - b.y1 + 1));
+
+  // Buang titik dua (:) dengan mengecek keberadaan tinta di zona tengah vertikal (38% - 62% tinggi)
+  const numericBlobs = digitBlobs.filter((b) => {
+    const bh = b.y2 - b.y1 + 1;
+    if (bh < maxH * 0.72) return false;
+
+    const midY1 = b.y1 + Math.floor(bh * 0.38);
+    const midY2 = b.y1 + Math.ceil(bh * 0.62);
+    let midInk = 0;
+    for (let y = midY1; y <= midY2; y++) {
+      for (let x = b.x1; x <= b.x2; x++) {
+        const idx = (y * imgW + x) * 4;
+        if (!isWhatsappGreen(data[idx], data[idx + 1], data[idx + 2])) {
+          midInk++;
+        }
+      }
+    }
+    return midInk >= 1;
+  });
+
+  if (numericBlobs.length < 4) return null;
+
+  // Ambil 4 digit terakhir (H1, H2, M1, M2)
+  const four = numericBlobs.slice(-4);
+  const d0 = classifyDigitFromBlob(data, imgW, four[0]);
+  const d1 = classifyDigitFromBlob(data, imgW, four[1]);
+  const d2 = classifyDigitFromBlob(data, imgW, four[2]);
+  const d3 = classifyDigitFromBlob(data, imgW, four[3]);
+
+  const hh = d0 * 10 + d1;
+  const mm = d2 * 10 + d3;
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+// Deteksi bubble putih balasan di bawah bubble hijau + koordinat jamnya
+function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY) {
+  const scanStartY = bubbleBottom + Math.round(6 * scale);
+  const scanEndY = footerTopY - Math.round(12 * scale);
+  if (scanEndY <= scanStartY + Math.round(28 * scale)) return null;
+
+  const leftSearchStart = Math.round(24 * scale);
+  const leftMaxBound = Math.round(bw * 0.34);
+  const rightSearchEnd = Math.round(bw * 0.88);
+  const minReplyWidth = Math.round(105 * scale);
+
+  let replyTop = -1;
+  let replyBottom = -1;
+
+  for (let y = scanStartY; y <= scanEndY; y++) {
+    let firstWhiteX = -1;
+    let whiteCount = 0;
+
+    for (let x = leftSearchStart; x < rightSearchEnd; x++) {
+      const idx = (y * bw + x) * 4;
+      if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
+        if (firstWhiteX === -1) firstWhiteX = x;
+        whiteCount++;
+      } else if (firstWhiteX !== -1 && whiteCount >= minReplyWidth) {
+        break;
+      } else if (firstWhiteX !== -1 && x - firstWhiteX > Math.round(20 * scale)) {
+        firstWhiteX = -1;
+        whiteCount = 0;
+      }
+    }
+
+    if (firstWhiteX !== -1 && firstWhiteX <= leftMaxBound && whiteCount >= minReplyWidth) {
+      if (replyTop === -1) replyTop = y;
+      replyBottom = y;
+    } else if (replyTop !== -1 && y - replyBottom > Math.round(8 * scale)) {
+      break;
+    }
+  }
+
+  if (replyTop === -1 || replyBottom - replyTop < Math.round(30 * scale)) {
+    return null;
+  }
+
+  const midY = Math.floor((replyTop + replyBottom) / 2);
+  let replyLeft = Math.round(52 * scale);
+  let replyRight = Math.round(320 * scale);
+
+  for (let x = leftSearchStart; x < Math.round(bw * 0.50); x++) {
+    const idx = (midY * bw + x) * 4;
+    if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
+      replyLeft = x;
+      break;
+    }
+  }
+
+  for (let x = rightSearchEnd; x > replyLeft + Math.round(60 * scale); x--) {
+    const idx = (midY * bw + x) * 4;
+    if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
+      replyRight = x;
+      break;
+    }
+  }
+
+  // Sampel warna putih bersih di dalam bubble reply
+  const sampleX = Math.min(replyRight - 10, replyLeft + Math.round(16 * scale));
+  const sampleY = Math.min(replyBottom - 6, replyTop + Math.round(12 * scale));
+  const sIdx = (sampleY * bw + sampleX) * 4;
+  const replyBgColor = isIncomingBubbleWhite(data[sIdx], data[sIdx + 1], data[sIdx + 2])
+    ? `rgb(${data[sIdx]}, ${data[sIdx + 1]}, ${data[sIdx + 2]})`
+    : 'rgb(255, 255, 255)';
+
+  // Pindai kotak jam (HH:MM) di sudut kanan bawah bubble reply
+  const rScanTop = Math.max(replyTop + Math.round(8 * scale), replyBottom - Math.round(44 * scale));
+  const rScanBottom = Math.max(rScanTop + 6, replyBottom - Math.round(5 * scale));
+  const rScanLeft = Math.max(replyLeft + Math.round(24 * scale), replyRight - Math.round(150 * scale));
+  const rScanRight = Math.min(bw - 4, replyRight - Math.round(8 * scale));
+
+  const rBlobs = [];
+  let curBlob = null;
+
+  for (let x = rScanLeft; x <= rScanRight; x++) {
+    let inkPixels = 0;
+    let colTop = 99999;
+    let colBot = -1;
+
+    for (let y = rScanTop; y <= rScanBottom; y++) {
+      const idx = (y * bw + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isIncomingBubbleWhite(r, g, b)) {
+        inkPixels++;
+        if (y < colTop) colTop = y;
+        if (y > colBot) colBot = y;
+      }
+    }
+
+    if (inkPixels >= 1) {
+      if (!curBlob) {
+        curBlob = { x1: x, x2: x, y1: colTop, y2: colBot };
+      } else {
+        curBlob.x2 = x;
+        if (colTop < curBlob.y1) curBlob.y1 = colTop;
+        if (colBot > curBlob.y2) curBlob.y2 = colBot;
+      }
+    } else if (curBlob) {
+      rBlobs.push(curBlob);
+      curBlob = null;
+    }
+  }
+  if (curBlob) rBlobs.push(curBlob);
+
+  // Ambil cluster blob jam paling kanan di baris bawah bubble reply
+  const rightZoneLeft = replyRight - Math.round(130 * scale);
+  const timeCandidates = rBlobs.filter((b) => {
+    const cx = (b.x1 + b.x2) / 2;
+    return cx >= rightZoneLeft && b.y2 >= replyBottom - Math.round(24 * scale);
+  });
+
+  let replyTimeBox;
+  if (timeCandidates.length >= 3) {
+    const recent = timeCandidates.slice(-5);
+    replyTimeBox = {
+      x1: Math.min(...recent.map((b) => b.x1)),
+      x2: Math.max(...recent.map((b) => b.x2)),
+      y1: Math.min(...recent.map((b) => b.y1)),
+      y2: Math.max(...recent.map((b) => b.y2))
+    };
+  } else {
+    replyTimeBox = {
+      x1: replyRight - Math.round(98 * scale),
+      x2: replyRight - Math.round(22 * scale),
+      y1: replyBottom - Math.round(33 * scale),
+      y2: replyBottom - Math.round(13 * scale)
+    };
+  }
+
+  // Sampel warna tinta abu-abu asli dari jam bubble reply
+  const inkSamples = [];
+  for (let y = replyTimeBox.y1; y <= replyTimeBox.y2; y++) {
+    for (let x = replyTimeBox.x1; x <= replyTimeBox.x2; x++) {
+      const idx = (y * bw + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isIncomingBubbleWhite(r, g, b)) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        inkSamples.push({ r, g, b, lum });
+      }
+    }
+  }
+
+  let replyTimeInkColor = 'rgb(102, 119, 129)';
+  if (inkSamples.length >= 6) {
+    inkSamples.sort((a, b) => a.lum - b.lum);
+    const coreCount = Math.max(4, Math.floor(inkSamples.length * 0.28));
+    let sumR = 0, sumG = 0, sumB = 0;
+    for (let i = 0; i < coreCount; i++) {
+      sumR += inkSamples[i].r;
+      sumG += inkSamples[i].g;
+      sumB += inkSamples[i].b;
+    }
+    replyTimeInkColor = `rgb(${Math.round(sumR / coreCount)}, ${Math.round(sumG / coreCount)}, ${Math.round(sumB / coreCount)})`;
+  }
+
+  return {
+    replyTop,
+    replyBottom,
+    replyLeft,
+    replyRight,
+    replyBgColor,
+    replyTimeBox,
+    replyTimeInkColor
+  };
 }
 
 // Pindai koordinat asli elemen WhatsApp & sampel warna tinta jam di dalam screenshot Fake Chat
@@ -587,6 +1077,9 @@ function analyzeBaseScreenshot(img) {
     return cx >= timeZoneLeft && cx < tickZoneLeft;
   });
 
+  // Kenali angka HH:MM asli dari bubble hijau secara otomatis
+  const outgoingTimeStr = recognizeOutgoingTimeFromBlobs(data, bw, digitBlobs);
+
   let timeBox;
   if (digitBlobs.length >= 3) {
     timeBox = {
@@ -667,6 +1160,9 @@ function analyzeBaseScreenshot(img) {
   }
   footerTopY = Math.max(bh - Math.round(230 * scale), Math.min(bh - Math.round(110 * scale), footerTopY));
 
+  // 5. Deteksi bubble putih balasan (reply area) di bawah bubble hijau
+  const replyBubble = detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY);
+
   return {
     bw,
     bh,
@@ -678,11 +1174,25 @@ function analyzeBaseScreenshot(img) {
     bubbleBgColor,
     timeBox,
     timeInkColor,
+    outgoingTimeStr,
+    replyBubble,
     hasBanner,
     bannerTop,
     bannerBottom,
     footerTopY
   };
+}
+
+function updateOneChatBadge() {
+  if (!state.baseMetrics || !state.baseMetrics.replyBubble || !state.oneChatReplyTime) {
+    ui.oneChatDelayBadge.classList.add('hidden');
+    ui.btnRerollOneChat.classList.add('hidden');
+    return;
+  }
+
+  ui.oneChatDelayBadge.textContent = `+${state.oneChatOffsetMin} mnt → ${state.oneChatReplyTime}`;
+  ui.oneChatDelayBadge.classList.remove('hidden');
+  ui.btnRerollOneChat.classList.remove('hidden');
 }
 
 async function handleUpload(event, type) {
@@ -694,6 +1204,13 @@ async function handleUpload(event, type) {
     if (type === 'base') {
       state.baseImg = img;
       state.baseMetrics = analyzeBaseScreenshot(img);
+
+      // Hitung jeda otomatis 10-30 menit untuk area reply pada Mode 1 Chat
+      const shifted = computeShiftedReplyTime(state.baseMetrics.outgoingTimeStr);
+      state.oneChatOffsetMin = shifted.offsetMin;
+      state.oneChatReplyTime = shifted.replyTime;
+      updateOneChatBadge();
+
       ui.detectBadge.textContent = `Bubble: ${state.baseMetrics.bubbleBottom - state.baseMetrics.bubbleTop}px`;
       if (state.mode === '3day') {
         ui.detectBadge.classList.remove('hidden');
@@ -722,6 +1239,7 @@ function checkReady() {
     ui.exportSection3Day.classList.remove('flex', 'flex-col');
     ui.exportSection1Chat.classList.remove('hidden');
     ui.exportSection1Chat.classList.add('flex', 'flex-col');
+    updateOneChatBadge();
   } else {
     ui.exportSection1Chat.classList.add('hidden');
     ui.exportSection1Chat.classList.remove('flex', 'flex-col');
@@ -1004,7 +1522,7 @@ function render3DayView(canvas, mode) {
   drawHeaderAndFooter(ctx, m);
 }
 
-// Render Mode 1 Chat (ganti kepala saja seperti versi awal)
+// Render Mode 1 Chat (ganti kepala + timpa jam area reply +10..30 menit)
 function render1ChatView() {
   if (!state.baseImg) return;
 
@@ -1034,6 +1552,31 @@ function render1ChatView() {
     );
   }
 
+  // Timpa jam di bubble balasan (reply) jika terdeteksi
+  if (state.baseMetrics && state.baseMetrics.replyBubble && state.oneChatReplyTime) {
+    const { scale, replyBubble } = state.baseMetrics;
+    const { replyBgColor, replyTimeBox, replyTimeInkColor } = replyBubble;
+    const padCover = Math.max(2, Math.round(3 * scale));
+
+    const coverX = replyTimeBox.x1 - padCover;
+    const coverY = replyTimeBox.y1 - padCover;
+    const coverW = (replyTimeBox.x2 - replyTimeBox.x1) + padCover * 2;
+    const coverH = (replyTimeBox.y2 - replyTimeBox.y1) + padCover * 2;
+
+    ctx.save();
+    ctx.fillStyle = replyBgColor;
+    ctx.fillRect(coverX, coverY, coverW, coverH);
+
+    const digitHeight = Math.max(14, replyTimeBox.y2 - replyTimeBox.y1);
+    const fontSize = Math.round(digitHeight * 1.40);
+    ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
+    ctx.fillStyle = replyTimeInkColor;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(state.oneChatReplyTime, Math.round(replyTimeBox.x2), Math.round(replyTimeBox.y2));
+    ctx.restore();
+  }
+
   ui.finalImageSingle.src = ui.canvasSingle.toDataURL('image/jpeg', 0.92);
 }
 
@@ -1041,6 +1584,9 @@ function renderAll() {
   if (!state.baseImg) return;
 
   if (state.mode === '1chat') {
+    if (!state.baseMetrics) {
+      state.baseMetrics = analyzeBaseScreenshot(state.baseImg);
+    }
     render1ChatView();
   } else {
     if (!state.baseMetrics) {
@@ -1079,8 +1625,11 @@ function resetApp() {
   state.baseImg = null;
   state.baseMetrics = null;
   state.headerImg = null;
+  state.oneChatReplyTime = null;
 
   ui.detectBadge.classList.add('hidden');
+  ui.oneChatDelayBadge.classList.add('hidden');
+  ui.btnRerollOneChat.classList.add('hidden');
   ui.exportSection1Chat.classList.add('hidden');
   ui.exportSection1Chat.classList.remove('flex', 'flex-col');
   ui.exportSection3Day.classList.add('hidden');
