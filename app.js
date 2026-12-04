@@ -610,7 +610,7 @@ function isWhatsappGreen(r, g, b) {
 
 // Cek apakah piksel merupakan putih bubble incoming WhatsApp (#FFFFFF)
 function isIncomingBubbleWhite(r, g, b) {
-  return r >= 245 && g >= 245 && b >= 245;
+  return r >= 247 && g >= 247 && b >= 247;
 }
 
 // Cek apakah piksel merupakan kuning banner enkripsi WhatsApp (#FFEECD)
@@ -622,31 +622,6 @@ function isEncryptionYellow(r, g, b) {
     (r - b) >= 26 &&
     (g - b) >= 16
   );
-}
-
-// Hitung 7 tanda struktural zona digit untuk membedakan 0 vs 2 vs 3..9 secara akurat
-function extractZoneSignature(vec, gridW, gridH) {
-  const avgRect = (x0, y0, x1, y1) => {
-    let sum = 0;
-    let cnt = 0;
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        sum += vec[y * gridW + x];
-        cnt++;
-      }
-    }
-    return cnt > 0 ? sum / cnt : 0;
-  };
-
-  return [
-    avgRect(2, 0, 9, 2),    // 0: topBar
-    avgRect(2, 13, 9, 15),  // 1: botBar
-    avgRect(3, 6, 8, 9),    // 2: midBar (0 & 7 sangat rendah, 2/3/5/6/8/9 tinggi)
-    avgRect(0, 2, 3, 6),    // 3: upperLeft (0/4/5/6/8/9 tinggi, 2/3/7 sangat rendah)
-    avgRect(0, 9, 3, 13),   // 4: lowerLeft (0/2/6/8 tinggi, 3/4/5/7/9 sangat rendah)
-    avgRect(8, 2, 11, 6),   // 5: upperRight (0/2/3/4/7/8/9 tinggi, 5/6 sangat rendah)
-    avgRect(8, 9, 11, 13)   // 6: lowerRight (0/3/4/5/6/8/9 tinggi, 2 sangat rendah)
-  ];
 }
 
 // Buat template grid 12x16 untuk digit 0-9 dari font standar WhatsApp
@@ -665,7 +640,7 @@ function getDigitTemplates() {
     tCtx.fillStyle = '#FFFFFF';
     tCtx.fillRect(0, 0, 64, 64);
     tCtx.fillStyle = '#000000';
-    tCtx.font = '400 34px Roboto, "Segoe UI", Helvetica, Arial, sans-serif';
+    tCtx.font = '500 34px Roboto, "Segoe UI", Helvetica, Arial, sans-serif';
     tCtx.textBaseline = 'top';
     tCtx.fillText(String(d), 10, 10);
 
@@ -696,12 +671,7 @@ function getDigitTemplates() {
       }
     }
 
-    templates.push({
-      digit: d,
-      aspect: bw / bh,
-      vec,
-      zones: extractZoneSignature(vec, gridW, gridH)
-    });
+    templates.push({ digit: d, aspect: bw / bh, vec });
   }
 
   digitTemplatesCache = templates;
@@ -746,8 +716,6 @@ function classifyDigitFromBlob(data, imgW, blob) {
     }
   }
 
-  const blobZones = extractZoneSignature(vec, gridW, gridH);
-
   let bestDigit = 0;
   let bestScore = -Infinity;
 
@@ -764,17 +732,9 @@ function classifyDigitFromBlob(data, imgW, blob) {
       normB += tpl.vec[i] * tpl.vec[i];
     }
 
-    const cosSim = dot / (Math.sqrt(normA * normB) || 1);
-
-    // Hitung kecocokan struktur zona (0 vs 2 vs 3..9)
-    let zoneDiff = 0;
-    for (let z = 0; z < blobZones.length; z++) {
-      zoneDiff += Math.abs(blobZones[z] - tpl.zones[z]);
-    }
-    const zoneSim = 1 - zoneDiff / blobZones.length;
-
-    const aspectPenalty = Math.abs(aspect - tpl.aspect) * 0.18;
-    const score = cosSim * 0.52 + zoneSim * 0.48 - aspectPenalty;
+    const sim = dot / (Math.sqrt(normA * normB) || 1);
+    const aspectPenalty = Math.abs(aspect - tpl.aspect) * 0.28;
+    const score = sim - aspectPenalty;
 
     if (score > bestScore) {
       bestScore = score;
@@ -992,8 +952,31 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     };
   }
 
-  // Gunakan tinta abu-abu standar WhatsApp (#667781) agar kontrasnya seragam dengan pesan terkirim
-  const replyTimeInkColor = 'rgb(102, 119, 129)';
+  // Sampel warna tinta abu-abu asli dari jam bubble reply
+  const inkSamples = [];
+  for (let y = replyTimeBox.y1; y <= replyTimeBox.y2; y++) {
+    for (let x = replyTimeBox.x1; x <= replyTimeBox.x2; x++) {
+      const idx = (y * bw + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isIncomingBubbleWhite(r, g, b)) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        inkSamples.push({ r, g, b, lum });
+      }
+    }
+  }
+
+  let replyTimeInkColor = 'rgb(102, 119, 129)';
+  if (inkSamples.length >= 6) {
+    inkSamples.sort((a, b) => a.lum - b.lum);
+    const coreCount = Math.max(4, Math.floor(inkSamples.length * 0.28));
+    let sumR = 0, sumG = 0, sumB = 0;
+    for (let i = 0; i < coreCount; i++) {
+      sumR += inkSamples[i].r;
+      sumG += inkSamples[i].g;
+      sumB += inkSamples[i].b;
+    }
+    replyTimeInkColor = `rgb(${Math.round(sumR / coreCount)}, ${Math.round(sumG / coreCount)}, ${Math.round(sumB / coreCount)})`;
+  }
 
   return {
     replyTop,
@@ -1429,10 +1412,10 @@ function drawClonedBubbleWithTime(ctx, m, targetBubbleTopY, newTimeStr) {
   ctx.fillStyle = bubbleBgColor;
   ctx.fillRect(coverX, coverY, coverW, coverH);
 
-  // Gambar 4 digit jam baru dengan ukuran seragam & tinta tajam
-  const digitHeight = Math.max(6, timeBox.y2 - timeBox.y1);
-  const fontSize = Math.round(digitHeight * 1.38);
-  ctx.font = `400 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
+  // Gambar 4 digit jam baru dengan tinta gelap ter-sampel & bobot 500 agar tajam
+  const digitHeight = Math.max(14, timeBox.y2 - timeBox.y1);
+  const fontSize = Math.round(digitHeight * 1.40);
+  ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
   ctx.fillStyle = timeInkColor;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
@@ -1569,7 +1552,7 @@ function render3DayView(canvas, mode) {
   drawHeaderAndFooter(ctx, m);
 }
 
-// Render Mode 1 Chat (ganti kepala + timpa jam area reply +10..30 menit seragam)
+// Render Mode 1 Chat (ganti kepala + timpa jam area reply +10..30 menit)
 function render1ChatView() {
   if (!state.baseImg) return;
 
@@ -1599,9 +1582,9 @@ function render1ChatView() {
     );
   }
 
-  // Timpa jam di bubble balasan (reply) dengan proporsi identik dengan jam di pesan terkirim
+  // Timpa jam di bubble balasan (reply) jika terdeteksi
   if (state.baseMetrics && state.baseMetrics.replyBubble && state.oneChatReplyTime) {
-    const { scale, timeBox, replyBubble } = state.baseMetrics;
+    const { scale, replyBubble } = state.baseMetrics;
     const { replyRight, replyBgColor, replyTimeBox, replyTimeInkColor, leftNeighborGap } = replyBubble;
 
     const padLeft = Math.min(Math.round(7 * scale), Math.max(2, (leftNeighborGap || 6) - 2));
@@ -1619,12 +1602,9 @@ function render1ChatView() {
     ctx.fillStyle = replyBgColor;
     ctx.fillRect(coverX, coverY, coverW, coverH);
 
-    // Samakan tinggi digit & font-size persis dengan jam pada pesan terkirim (bubble hijau)
-    const sentDigitH = timeBox ? (timeBox.y2 - timeBox.y1) : (replyTimeBox.y2 - replyTimeBox.y1);
-    const digitHeight = Math.max(6, sentDigitH);
-    const fontSize = Math.round(digitHeight * 1.38);
-
-    ctx.font = `400 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
+    const digitHeight = Math.max(14, replyTimeBox.y2 - replyTimeBox.y1);
+    const fontSize = Math.round(digitHeight * 1.40);
+    ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
     ctx.fillStyle = replyTimeInkColor;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
