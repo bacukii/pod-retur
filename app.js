@@ -610,7 +610,7 @@ function isWhatsappGreen(r, g, b) {
 
 // Cek apakah piksel merupakan putih bubble incoming WhatsApp (#FFFFFF)
 function isIncomingBubbleWhite(r, g, b) {
-  return r >= 246 && g >= 246 && b >= 246;
+  return r >= 247 && g >= 247 && b >= 247;
 }
 
 // Cek apakah piksel merupakan kuning banner enkripsi WhatsApp (#FFEECD)
@@ -688,12 +688,10 @@ function classifyDigitFromBlob(data, imgW, blob) {
   const bh = Math.max(1, blob.y2 - blob.y1 + 1);
   const aspect = bw / bh;
 
-  // Digit '1' jauh lebih ramping dibanding 0, 2-9
   if (aspect < 0.44) {
     return 1;
   }
 
-  // Ambil rentang luminansi lokal dalam kotak digit
   let minLum = 255;
   let maxLum = 0;
   for (let y = blob.y1; y <= blob.y2; y++) {
@@ -753,7 +751,6 @@ function recognizeOutgoingTimeFromBlobs(data, imgW, digitBlobs) {
 
   const maxH = Math.max(...digitBlobs.map((b) => b.y2 - b.y1 + 1));
 
-  // Buang titik dua (:) dengan mengecek keberadaan tinta di zona tengah vertikal (38% - 62% tinggi)
   const numericBlobs = digitBlobs.filter((b) => {
     const bh = b.y2 - b.y1 + 1;
     if (bh < maxH * 0.72) return false;
@@ -774,7 +771,6 @@ function recognizeOutgoingTimeFromBlobs(data, imgW, digitBlobs) {
 
   if (numericBlobs.length < 4) return null;
 
-  // Ambil 4 digit terakhir (H1, H2, M1, M2)
   const four = numericBlobs.slice(-4);
   const d0 = classifyDigitFromBlob(data, imgW, four[0]);
   const d1 = classifyDigitFromBlob(data, imgW, four[1]);
@@ -788,38 +784,33 @@ function recognizeOutgoingTimeFromBlobs(data, imgW, digitBlobs) {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-// Deteksi bubble putih balasan di bawah bubble hijau + koordinat jamnya
+// Deteksi bubble putih balasan di bawah bubble hijau + koordinat presisi jamnya
 function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY) {
   const scanStartY = bubbleBottom + Math.round(6 * scale);
   const scanEndY = footerTopY - Math.round(12 * scale);
   if (scanEndY <= scanStartY + Math.round(28 * scale)) return null;
 
-  const leftSearchStart = Math.round(24 * scale);
+  const leftSearchStart = Math.round(20 * scale);
   const leftMaxBound = Math.round(bw * 0.34);
-  const rightSearchEnd = Math.round(bw * 0.88);
-  const minReplyWidth = Math.round(105 * scale);
+  const rightSearchEnd = Math.round(bw * 0.90);
+  const minTotalWhitePerRow = Math.round(85 * scale);
 
   let replyTop = -1;
   let replyBottom = -1;
 
   for (let y = scanStartY; y <= scanEndY; y++) {
     let firstWhiteX = -1;
-    let whiteCount = 0;
+    let totalWhite = 0;
 
     for (let x = leftSearchStart; x < rightSearchEnd; x++) {
       const idx = (y * bw + x) * 4;
       if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
         if (firstWhiteX === -1) firstWhiteX = x;
-        whiteCount++;
-      } else if (firstWhiteX !== -1 && whiteCount >= minReplyWidth) {
-        break;
-      } else if (firstWhiteX !== -1 && x - firstWhiteX > Math.round(20 * scale)) {
-        firstWhiteX = -1;
-        whiteCount = 0;
+        totalWhite++;
       }
     }
 
-    if (firstWhiteX !== -1 && firstWhiteX <= leftMaxBound && whiteCount >= minReplyWidth) {
+    if (firstWhiteX !== -1 && firstWhiteX <= leftMaxBound && totalWhite >= minTotalWhitePerRow) {
       if (replyTop === -1) replyTop = y;
       replyBottom = y;
     } else if (replyTop !== -1 && y - replyBottom > Math.round(8 * scale)) {
@@ -827,43 +818,67 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     }
   }
 
-  if (replyTop === -1 || replyBottom - replyTop < Math.round(30 * scale)) {
+  if (replyTop === -1 || replyBottom - replyTop < Math.round(28 * scale)) {
     return null;
   }
 
-  const midY = Math.floor((replyTop + replyBottom) / 2);
-  let replyLeft = Math.round(52 * scale);
-  let replyRight = Math.round(320 * scale);
+  // Pindai batas kiri & kanan di SELURUH baris vertikal bubble agar tidak terpotong angka jam
+  const rowLefts = [];
+  const rowRights = [];
+  const yStartBounds = replyTop + Math.round(2 * scale);
+  const yEndBounds = replyBottom - Math.round(2 * scale);
 
-  for (let x = leftSearchStart; x < Math.round(bw * 0.50); x++) {
-    const idx = (midY * bw + x) * 4;
-    if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
-      replyLeft = x;
-      break;
+  for (let y = yStartBounds; y <= yEndBounds; y++) {
+    for (let x = leftSearchStart; x < Math.round(bw * 0.55) - 2; x++) {
+      const i0 = (y * bw + x) * 4;
+      const i1 = (y * bw + x + 1) * 4;
+      const i2 = (y * bw + x + 2) * 4;
+      if (
+        isIncomingBubbleWhite(data[i0], data[i0 + 1], data[i0 + 2]) &&
+        isIncomingBubbleWhite(data[i1], data[i1 + 1], data[i1 + 2]) &&
+        isIncomingBubbleWhite(data[i2], data[i2 + 1], data[i2 + 2])
+      ) {
+        rowLefts.push(x);
+        break;
+      }
+    }
+
+    for (let x = rightSearchEnd; x > leftMaxBound + 2; x--) {
+      const i0 = (y * bw + x) * 4;
+      const i1 = (y * bw + x - 1) * 4;
+      const i2 = (y * bw + x - 2) * 4;
+      if (
+        isIncomingBubbleWhite(data[i0], data[i0 + 1], data[i0 + 2]) &&
+        isIncomingBubbleWhite(data[i1], data[i1 + 1], data[i1 + 2]) &&
+        isIncomingBubbleWhite(data[i2], data[i2 + 1], data[i2 + 2])
+      ) {
+        rowRights.push(x);
+        break;
+      }
     }
   }
 
-  for (let x = rightSearchEnd; x > replyLeft + Math.round(60 * scale); x--) {
-    const idx = (midY * bw + x) * 4;
-    if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
-      replyRight = x;
-      break;
-    }
-  }
+  rowLefts.sort((a, b) => a - b);
+  const replyLeft = rowLefts.length
+    ? rowLefts[Math.floor(rowLefts.length / 2)]
+    : Math.round(52 * scale);
+  const replyRight = rowRights.length
+    ? Math.max(...rowRights)
+    : Math.round(320 * scale);
 
   // Sampel warna putih bersih di dalam bubble reply
-  const sampleX = Math.min(replyRight - 10, replyLeft + Math.round(16 * scale));
-  const sampleY = Math.min(replyBottom - 6, replyTop + Math.round(12 * scale));
+  const sampleX = Math.min(replyRight - 10, replyLeft + Math.round(14 * scale));
+  const sampleY = Math.min(replyBottom - 6, replyTop + Math.round(8 * scale));
   const sIdx = (sampleY * bw + sampleX) * 4;
   const replyBgColor = isIncomingBubbleWhite(data[sIdx], data[sIdx + 1], data[sIdx + 2])
     ? `rgb(${data[sIdx]}, ${data[sIdx + 1]}, ${data[sIdx + 2]})`
     : 'rgb(255, 255, 255)';
 
   // Pindai kotak jam (HH:MM) di sudut kanan bawah bubble reply
-  const rScanTop = Math.max(replyTop + Math.round(8 * scale), replyBottom - Math.round(44 * scale));
-  const rScanBottom = Math.max(rScanTop + 6, replyBottom - Math.round(5 * scale));
-  const rScanLeft = Math.max(replyLeft + Math.round(24 * scale), replyRight - Math.round(150 * scale));
-  const rScanRight = Math.min(bw - 4, replyRight - Math.round(8 * scale));
+  const rScanTop = Math.max(replyTop + Math.round(6 * scale), replyBottom - Math.round(44 * scale));
+  const rScanBottom = Math.max(rScanTop + 6, replyBottom - Math.round(3 * scale));
+  const rScanLeft = Math.max(replyLeft + Math.round(16 * scale), replyRight - Math.round(145 * scale));
+  const rScanRight = Math.min(bw - 4, replyRight - Math.round(5 * scale));
 
   const rBlobs = [];
   let curBlob = null;
@@ -898,21 +913,35 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
   }
   if (curBlob) rBlobs.push(curBlob);
 
-  // Ambil cluster blob jam paling kanan di baris bawah bubble reply
-  const rightZoneLeft = replyRight - Math.round(130 * scale);
-  const timeCandidates = rBlobs.filter((b) => {
-    const cx = (b.x1 + b.x2) / 2;
-    return cx >= rightZoneLeft && b.y2 >= replyBottom - Math.round(24 * scale);
-  });
+  // Filter hanya blob yang berada di garis baseline jam (bawah bubble) & kumpulkan 5 karakter dari kanan
+  const baselineBlobs = rBlobs.filter(
+    (b) => b.y2 >= replyBottom - Math.round(22 * scale) && (b.y2 - b.y1) <= Math.round(34 * scale)
+  );
 
   let replyTimeBox;
-  if (timeCandidates.length >= 3) {
-    const recent = timeCandidates.slice(-5);
+  let leftNeighborGap = Math.round(12 * scale);
+
+  if (baselineBlobs.length >= 3) {
+    const selected = [baselineBlobs[baselineBlobs.length - 1]];
+    const maxRight = selected[0].x2;
+
+    for (let i = baselineBlobs.length - 2; i >= 0; i--) {
+      const candidate = baselineBlobs[i];
+      const gap = selected[0].x1 - candidate.x2;
+      const totalW = maxRight - candidate.x1;
+      if (gap <= Math.round(9 * scale) && totalW <= Math.round(105 * scale) && selected.length < 5) {
+        selected.unshift(candidate);
+      } else {
+        leftNeighborGap = Math.max(2, gap);
+        break;
+      }
+    }
+
     replyTimeBox = {
-      x1: Math.min(...recent.map((b) => b.x1)),
-      x2: Math.max(...recent.map((b) => b.x2)),
-      y1: Math.min(...recent.map((b) => b.y1)),
-      y2: Math.max(...recent.map((b) => b.y2))
+      x1: Math.min(...selected.map((b) => b.x1)),
+      x2: Math.max(...selected.map((b) => b.x2)),
+      y1: Math.min(...selected.map((b) => b.y1)),
+      y2: Math.max(...selected.map((b) => b.y2))
     };
   } else {
     replyTimeBox = {
@@ -956,7 +985,8 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     replyRight,
     replyBgColor,
     replyTimeBox,
-    replyTimeInkColor
+    replyTimeInkColor,
+    leftNeighborGap
   };
 }
 
@@ -1555,13 +1585,18 @@ function render1ChatView() {
   // Timpa jam di bubble balasan (reply) jika terdeteksi
   if (state.baseMetrics && state.baseMetrics.replyBubble && state.oneChatReplyTime) {
     const { scale, replyBubble } = state.baseMetrics;
-    const { replyBgColor, replyTimeBox, replyTimeInkColor } = replyBubble;
-    const padCover = Math.max(2, Math.round(3 * scale));
+    const { replyRight, replyBgColor, replyTimeBox, replyTimeInkColor, leftNeighborGap } = replyBubble;
 
-    const coverX = replyTimeBox.x1 - padCover;
-    const coverY = replyTimeBox.y1 - padCover;
-    const coverW = (replyTimeBox.x2 - replyTimeBox.x1) + padCover * 2;
-    const coverH = (replyTimeBox.y2 - replyTimeBox.y1) + padCover * 2;
+    const padLeft = Math.min(Math.round(7 * scale), Math.max(2, (leftNeighborGap || 6) - 2));
+    const padRight = Math.max(2, Math.round(4 * scale));
+    const padY = Math.max(2, Math.round(4 * scale));
+
+    const coverX = replyTimeBox.x1 - padLeft;
+    const maxCoverRight = replyRight - Math.round(6 * scale);
+    const coverRight = Math.min(maxCoverRight, replyTimeBox.x2 + padRight);
+    const coverY = replyTimeBox.y1 - padY;
+    const coverW = Math.max(10, coverRight - coverX);
+    const coverH = (replyTimeBox.y2 - replyTimeBox.y1) + padY * 2;
 
     ctx.save();
     ctx.fillStyle = replyBgColor;
