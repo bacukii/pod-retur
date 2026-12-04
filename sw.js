@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v34';
+const CACHE_NAME = 'pod-retur-v35';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -6,14 +6,20 @@ const PRECACHE_ASSETS = [
   './style.css',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
   './icon-152-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          PRECACHE_ASSETS.map((assetUrl) =>
+            cache.add(new Request(assetUrl, { cache: 'reload' }))
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -64,7 +70,8 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() =>
-          caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+          caches.match(event.request, { ignoreSearch: true })
+            .then((cached) => cached || caches.match('./index.html'))
         )
     );
     return;
