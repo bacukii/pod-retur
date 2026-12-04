@@ -248,11 +248,6 @@ function setAppMode(newMode) {
   ui.tabMode3Day.setAttribute('aria-selected', String(is3Day));
 
   ui.schedulePanel.classList.toggle('hidden', !is3Day);
-  if (state.baseMetrics && is3Day) {
-    ui.detectBadge.classList.remove('hidden');
-  } else {
-    ui.detectBadge.classList.add('hidden');
-  }
 
   checkReady();
 }
@@ -366,7 +361,6 @@ function init() {
     labelUploadBase: document.getElementById('labelUploadBase'),
     uploadBase: document.getElementById('uploadBase'),
     uploadHeader: document.getElementById('uploadHeader'),
-    detectBadge: document.getElementById('detectBadge'),
     schedulePanel: document.getElementById('schedulePanel'),
     btnRandomizeTime: document.getElementById('btnRandomizeTime'),
     dayPresetSelect: document.getElementById('dayPresetSelect'),
@@ -1434,11 +1428,6 @@ async function handleUpload(event, type) {
       state.oneChatOffsetMin = shifted.offsetMin;
       state.oneChatReplyTime = shifted.replyTime;
       updateOneChatBadge();
-
-      ui.detectBadge.textContent = `Bubble: ${state.baseMetrics.bubbleBottom - state.baseMetrics.bubbleTop}px`;
-      if (state.mode === '3day') {
-        ui.detectBadge.classList.remove('hidden');
-      }
     } else {
       state.headerImg = img;
     }
@@ -1865,7 +1854,6 @@ function resetApp() {
   state.headerImg = null;
   state.oneChatReplyTime = null;
 
-  ui.detectBadge.classList.add('hidden');
   ui.oneChatDelayBadge.classList.add('hidden');
   ui.btnRerollOneChat.classList.add('hidden');
   ui.exportSection1Chat.classList.add('hidden');
