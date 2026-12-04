@@ -27,7 +27,7 @@ const state = {
 
 const icons = {
   check: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>',
-  offline: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 640 512"><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c8.4-19.3 10.6-41.4 4.8-63.3c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zM373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5L373 389.9z"/></svg>',
+  offline: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 640 512"><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c8.4-19.3 10.6-41.4 4.8-63.3c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3c10.2-2.4 19.8-6.6 28.3l-90.3-70.8zM373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5L373 389.9z"/></svg>',
   online: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 640 512"><path d="M54.2 202.9C123.2 136.7 216.8 96 320 96s196.8 40.7 265.8 106.9c12.8 12.2 33 11.8 45.2-.9s11.8-33-.9-45.2C549.7 79.5 440.4 32 320 32S90.3 79.5 9.8 156.7C-2.9 169-3.3 189.2 8.9 202s32.5 13.2 45.2 .9zM320 256c56.8 0 108.6 21.1 148.2 56c13.3 11.7 33.5 10.4 45.2-2.8s10.4-33.5-2.8-45.2C459.8 219.2 393 192 320 192s-139.8 27.2-190.5 72c-13.3 11.7-14.5 31.9-2.8 45.2s31.9 14.5 45.2 2.8c39.5-34.9 91.3-56 148.2-56zm64 160a64 64 0 1 0 -128 0 64 64 0 1 0 128 0z"/></svg>',
   sync: '<svg aria-hidden="true" class="w-4 h-4 fill-current animate-spin" viewBox="0 0 512 512"><path d="M142.9 142.9c-17.5 17.5-30.1 38-37.8 59.8c-5.9 16.7-24.2 25.4-40.8 19.5s-25.4-24.2-19.5-40.8C55.6 150.7 73.2 122 97.6 97.6c87.2-87.2 228.3-87.5 315.8-1L455 55c6.9-6.9 17.2-8.9 26.2-5.2s14.8 12.5 14.8 22.2l0 128c0 13.3-10.7 24-24 24l-8.4 0c0 0 0 0 0 0L344 224c-9.7 0-18.5-5.8-22.2-14.8s-1.7-19.3 5.2-26.2l41.1-41.1c-62.6-61.5-163.1-61.2-225.3 1zM16 312c0-13.3 10.7-24 24-24l7.6 0 .7 0L168 288c9.7 0 18.5 5.8 22.2 14.8s1.7 19.3-5.2 26.2l-41.1 41.1c62.6 61.5 163.1 61.2 225.3-1c17.5-17.5 30.1-38 37.8-59.8c5.9-16.7 24.2-25.4 40.8-19.5s25.4 24.2 19.5 40.8c-10.8 30.6-28.4 59.3-52.9 83.8c-87.2 87.2-228.3 87.5-315.8 1L57 457c-6.9 6.9-17.2 8.9-26.2 5.2S16 449.7 16 440l0-119.6 0-.7 0-7.6z"/></svg>'
 };
@@ -608,9 +608,21 @@ function isWhatsappGreen(r, g, b) {
   );
 }
 
-// Cek apakah piksel merupakan putih bubble incoming WhatsApp (#FFFFFF)
+// Cek apakah piksel merupakan putih bubble incoming WhatsApp (toleran terhadap artefak JPEG)
 function isIncomingBubbleWhite(r, g, b) {
-  return r >= 247 && g >= 247 && b >= 247;
+  return (
+    r >= 238 &&
+    g >= 238 &&
+    b >= 238 &&
+    Math.abs(r - g) <= 8 &&
+    Math.abs(g - b) <= 8
+  );
+}
+
+// Cek apakah piksel di dalam bubble putih merupakan tinta asli (bukan noise kompresi)
+function isReplyInkPixel(r, g, b) {
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  return lum < 205;
 }
 
 // Cek apakah piksel merupakan kuning banner enkripsi WhatsApp (#FFEECD)
@@ -793,7 +805,7 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
   const leftSearchStart = Math.round(20 * scale);
   const leftMaxBound = Math.round(bw * 0.34);
   const rightSearchEnd = Math.round(bw * 0.90);
-  const minTotalWhitePerRow = Math.round(85 * scale);
+  const minTotalWhitePerRow = Math.round(80 * scale);
 
   let replyTop = -1;
   let replyBottom = -1;
@@ -822,7 +834,7 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     return null;
   }
 
-  // Pindai batas kiri & kanan di SELURUH baris vertikal bubble agar tidak terpotong angka jam
+  // Pindai batas kiri & kanan di seluruh baris vertikal bubble
   const rowLefts = [];
   const rowRights = [];
   const yStartBounds = replyTop + Math.round(2 * scale);
@@ -874,11 +886,11 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     ? `rgb(${data[sIdx]}, ${data[sIdx + 1]}, ${data[sIdx + 2]})`
     : 'rgb(255, 255, 255)';
 
-  // Pindai kotak jam (HH:MM) di sudut kanan bawah bubble reply
-  const rScanTop = Math.max(replyTop + Math.round(6 * scale), replyBottom - Math.round(44 * scale));
-  const rScanBottom = Math.max(rScanTop + 6, replyBottom - Math.round(3 * scale));
-  const rScanLeft = Math.max(replyLeft + Math.round(16 * scale), replyRight - Math.round(145 * scale));
-  const rScanRight = Math.min(bw - 4, replyRight - Math.round(5 * scale));
+  // Pindai khusus kotak jam (HH:MM) di sudut kanan bawah bubble reply
+  const rScanTop = Math.max(replyTop + Math.round(8 * scale), replyBottom - Math.round(38 * scale));
+  const rScanBottom = Math.max(rScanTop + 6, replyBottom - Math.round(4 * scale));
+  const rScanLeft = Math.max(replyLeft + Math.round(24 * scale), replyRight - Math.round(125 * scale));
+  const rScanRight = Math.min(bw - 4, replyRight - Math.round(4 * scale));
 
   const rBlobs = [];
   let curBlob = null;
@@ -891,7 +903,7 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     for (let y = rScanTop; y <= rScanBottom; y++) {
       const idx = (y * bw + x) * 4;
       const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      if (!isIncomingBubbleWhite(r, g, b)) {
+      if (isReplyInkPixel(r, g, b)) {
         inkPixels++;
         if (y < colTop) colTop = y;
         if (y > colBot) colBot = y;
@@ -913,9 +925,12 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
   }
   if (curBlob) rBlobs.push(curBlob);
 
-  // Filter hanya blob yang berada di garis baseline jam (bawah bubble) & kumpulkan 5 karakter dari kanan
+  // Filter hanya blob pada garis baseline jam di bagian bawah bubble
   const baselineBlobs = rBlobs.filter(
-    (b) => b.y2 >= replyBottom - Math.round(22 * scale) && (b.y2 - b.y1) <= Math.round(34 * scale)
+    (b) =>
+      b.y2 >= replyBottom - Math.round(22 * scale) &&
+      b.y2 <= replyBottom - Math.round(4 * scale) &&
+      (b.y2 - b.y1) <= Math.round(30 * scale)
   );
 
   let replyTimeBox;
@@ -925,11 +940,22 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     const selected = [baselineBlobs[baselineBlobs.length - 1]];
     const maxRight = selected[0].x2;
 
+    // Tinggi referensi diambil dari 2 digit menit paling kanan (MM) agar huruf tinggi seperti 'l'/'C' terblokir
+    const tailBlobs = baselineBlobs.slice(-2);
+    const refDigitH = Math.max(...tailBlobs.map((b) => b.y2 - b.y1 + 1));
+
     for (let i = baselineBlobs.length - 2; i >= 0; i--) {
       const candidate = baselineBlobs[i];
       const gap = selected[0].x1 - candidate.x2;
       const totalW = maxRight - candidate.x1;
-      if (gap <= Math.round(9 * scale) && totalW <= Math.round(105 * scale) && selected.length < 5) {
+      const candH = candidate.y2 - candidate.y1 + 1;
+
+      if (
+        selected.length < 5 &&
+        gap <= Math.round(12 * scale) &&
+        totalW <= Math.round(86 * scale) &&
+        candH <= refDigitH * 1.24
+      ) {
         selected.unshift(candidate);
       } else {
         leftNeighborGap = Math.max(2, gap);
@@ -945,20 +971,20 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
     };
   } else {
     replyTimeBox = {
-      x1: replyRight - Math.round(98 * scale),
-      x2: replyRight - Math.round(22 * scale),
-      y1: replyBottom - Math.round(33 * scale),
+      x1: replyRight - Math.round(86 * scale),
+      x2: replyRight - Math.round(18 * scale),
+      y1: replyBottom - Math.round(31 * scale),
       y2: replyBottom - Math.round(13 * scale)
     };
   }
 
-  // Sampel warna tinta abu-abu asli dari jam bubble reply
+  // Sampel warna tinta abu-abu asli hanya dari area jam yang sudah terisolasi
   const inkSamples = [];
   for (let y = replyTimeBox.y1; y <= replyTimeBox.y2; y++) {
     for (let x = replyTimeBox.x1; x <= replyTimeBox.x2; x++) {
       const idx = (y * bw + x) * 4;
       const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      if (!isIncomingBubbleWhite(r, g, b)) {
+      if (isReplyInkPixel(r, g, b)) {
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         inkSamples.push({ r, g, b, lum });
       }
@@ -1584,15 +1610,20 @@ function render1ChatView() {
 
   // Timpa jam di bubble balasan (reply) jika terdeteksi
   if (state.baseMetrics && state.baseMetrics.replyBubble && state.oneChatReplyTime) {
-    const { scale, replyBubble } = state.baseMetrics;
+    const { scale, timeBox, replyBubble } = state.baseMetrics;
     const { replyRight, replyBgColor, replyTimeBox, replyTimeInkColor, leftNeighborGap } = replyBubble;
 
-    const padLeft = Math.min(Math.round(7 * scale), Math.max(2, (leftNeighborGap || 6) - 2));
+    // Jaga jarak aman dari huruf terakhir teks balasan ("Cancel") agar tidak terpotong
+    const safeLeftPad = Math.min(
+      Math.round(5 * scale),
+      Math.max(1, Math.floor(((leftNeighborGap || 8) - 2) / 2))
+    );
     const padRight = Math.max(2, Math.round(4 * scale));
     const padY = Math.max(2, Math.round(4 * scale));
 
-    const coverX = replyTimeBox.x1 - padLeft;
-    const maxCoverRight = replyRight - Math.round(6 * scale);
+    const coverX = replyTimeBox.x1 - safeLeftPad;
+    const minNeededRight = replyTimeBox.x2 + Math.max(1, Math.round(2 * scale));
+    const maxCoverRight = Math.max(minNeededRight, replyRight - Math.round(3 * scale));
     const coverRight = Math.min(maxCoverRight, replyTimeBox.x2 + padRight);
     const coverY = replyTimeBox.y1 - padY;
     const coverW = Math.max(10, coverRight - coverX);
@@ -1602,8 +1633,12 @@ function render1ChatView() {
     ctx.fillStyle = replyBgColor;
     ctx.fillRect(coverX, coverY, coverW, coverH);
 
-    const digitHeight = Math.max(14, replyTimeBox.y2 - replyTimeBox.y1);
-    const fontSize = Math.round(digitHeight * 1.40);
+    // Samakan proporsi tinggi digit dengan jam pada bubble hijau agar tipografi konsisten
+    const replyDigitH = Math.max(14, replyTimeBox.y2 - replyTimeBox.y1);
+    const outgoingDigitH = timeBox ? Math.max(14, timeBox.y2 - timeBox.y1) : replyDigitH;
+    const balancedDigitH = Math.min(replyDigitH, Math.round(outgoingDigitH * 1.05));
+    const fontSize = Math.round(balancedDigitH * 1.40);
+
     ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
     ctx.fillStyle = replyTimeInkColor;
     ctx.textAlign = 'right';
