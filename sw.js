@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v39';
+const CACHE_NAME = 'pod-retur-v40';
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE_ASSETS = [
   './',
