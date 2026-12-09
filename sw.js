@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v38';
+const CACHE_NAME = 'pod-retur-v39';
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE_ASSETS = [
   './',
@@ -8,7 +8,7 @@ const PRECACHE_ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './icon-152-maskable.png'
+  './icon-512-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
