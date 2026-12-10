@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v40';
+const CACHE_NAME = 'pod-retur-v41';
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE_ASSETS = [
   './',
@@ -6,6 +6,7 @@ const PRECACHE_ASSETS = [
   './app.js',
   './style.css',
   './manifest.json',
+  './icon.svg',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png'
