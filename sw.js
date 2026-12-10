@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v41';
+const CACHE_NAME = 'pod-retur-v42';
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE_ASSETS = [
   './',
@@ -6,10 +6,10 @@ const PRECACHE_ASSETS = [
   './app.js',
   './style.css',
   './manifest.json',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-512-maskable.png'
+  './icon.svg?v=2',
+  './icon-192.png?v=2',
+  './icon-512.png?v=2',
+  './icon-512-maskable.png?v=2'
 ];
 
 self.addEventListener('install', (event) => {
@@ -99,3 +99,4 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(fetchOnlineFirst(event.request));
 });
+
