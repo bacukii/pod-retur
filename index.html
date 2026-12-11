@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
   
   <!-- PWA Meta Tags -->
   <title>POD Retur — Editor Screenshot</title>
@@ -19,10 +20,22 @@
   <!-- Local Compiled Tailwind CSS -->
   <link rel="stylesheet" href="./style.css">
   <style>
+    html, body {
+      overscroll-behavior-y: contain;
+    }
     body {
+      min-height: 100dvh;
+      padding-bottom: calc(4rem + env(safe-area-inset-bottom));
       background-color: #0f172a;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #appHeader {
+      padding-top: calc(1rem + env(safe-area-inset-top));
+    }
+    .touch-target-44 {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
     }
     .preview-img {
       -webkit-touch-callout: default;
@@ -76,7 +89,7 @@
       align-items: center;
       justify-content: center;
       gap: 0.4rem;
-      min-height: 2.35rem;
+      min-height: 2.75rem;
       min-width: 7.75rem;
       padding: 0.5rem 0.9rem;
       border-radius: 0.5rem;
@@ -104,7 +117,7 @@
   </style>
   <script src="./app.js" defer></script>
 </head>
-<body class="min-h-screen flex flex-col pb-16">
+<body class="flex flex-col">
 
   <!-- Header -->
   <header id="appHeader" class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-50 shadow-md">
@@ -164,7 +177,7 @@
             <h3 class="text-slate-300 text-sm font-semibold">Presisi Potongan Header</h3>
             <div class="flex items-center gap-3">
               <span id="lockText" class="text-xs font-bold uppercase tracking-wider text-red-400">LOCKED</span>
-              <label class="relative inline-flex items-center cursor-pointer">
+              <label class="touch-target-44 relative inline-flex items-center justify-end cursor-pointer">
                 <input type="checkbox" id="toggleLock" aria-label="Kunci atau buka pengaturan presisi potongan" class="sr-only peer" checked>
                 <div class="w-11 h-6 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
               </label>
@@ -178,9 +191,9 @@
               <div class="flex justify-between items-center">
                 <label for="valHeight" class="text-xs font-semibold text-slate-300">Tinggi Area Header (px)</label>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="decHeight" aria-label="Kurangi tinggi header" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
-                  <input type="number" id="valHeight" value="272" aria-label="Nilai tinggi header dalam piksel" class="w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
-                  <button type="button" id="incHeight" aria-label="Tambah tinggi header" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
+                  <button type="button" id="decHeight" aria-label="Kurangi tinggi header" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
+                  <input type="number" id="valHeight" value="272" aria-label="Nilai tinggi header dalam piksel" class="touch-target-44 w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
+                  <button type="button" id="incHeight" aria-label="Tambah tinggi header" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
                 </div>
               </div>
               <input type="range" id="sliderHeight" min="50" max="800" value="272" aria-label="Slider tinggi header" class="w-full appearance-none">
@@ -191,9 +204,9 @@
               <div class="flex justify-between items-center">
                 <label for="valSourceY" class="text-xs font-semibold text-slate-300">Batas Potong Atas (Lewati Status Bar)</label>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="decSourceY" aria-label="Kurangi batas potong atas" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
-                  <input type="number" id="valSourceY" value="0" aria-label="Nilai batas potong atas dalam piksel" class="w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
-                  <button type="button" id="incSourceY" aria-label="Tambah batas potong atas" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
+                  <button type="button" id="decSourceY" aria-label="Kurangi batas potong atas" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
+                  <input type="number" id="valSourceY" value="0" aria-label="Nilai batas potong atas dalam piksel" class="touch-target-44 w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
+                  <button type="button" id="incSourceY" aria-label="Tambah batas potong atas" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
                 </div>
               </div>
               <input type="range" id="sliderSourceY" min="0" max="600" value="0" aria-label="Slider batas potong atas" class="w-full appearance-none">
@@ -204,9 +217,9 @@
               <div class="flex justify-between items-center">
                 <label for="valTargetY" class="text-xs font-semibold text-slate-300">Posisi Tempel Vertikal</label>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="decTargetY" aria-label="Kurangi posisi tempel" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
-                  <input type="number" id="valTargetY" value="0" aria-label="Nilai posisi tempel dalam piksel" class="w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
-                  <button type="button" id="incTargetY" aria-label="Tambah posisi tempel" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
+                  <button type="button" id="decTargetY" aria-label="Kurangi posisi tempel" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
+                  <input type="number" id="valTargetY" value="0" aria-label="Nilai posisi tempel dalam piksel" class="touch-target-44 w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
+                  <button type="button" id="incTargetY" aria-label="Tambah posisi tempel" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
                 </div>
               </div>
               <input type="range" id="sliderTargetY" min="0" max="600" value="0" aria-label="Slider posisi tempel" class="w-full appearance-none">
@@ -252,8 +265,16 @@
     </div>
 
 
+    <!-- Banner Pembaruan Service Worker -->
+    <div id="swUpdateBanner" role="status" aria-live="polite" class="fixed bottom-4 left-4 right-4 max-w-md mx-auto bg-slate-800 border border-red-500/60 text-slate-100 px-4 py-3 rounded-xl shadow-2xl z-[95] hidden items-center justify-between gap-3">
+      <span class="text-xs font-semibold">Versi baru aplikasi tersedia.</span>
+      <button type="button" id="btnReloadSw" class="touch-target-44 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-xs font-bold uppercase tracking-wider shrink-0">
+        Muat Ulang
+      </button>
+    </div>
+
     <!-- Overlay saat menganalisis screenshot -->
-    <div id="analyzingOverlay" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[90] hidden items-center justify-center flex-col gap-4">
+    <div id="analyzingOverlay" role="dialog" aria-modal="true" aria-label="Menganalisis screenshot" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[90] hidden items-center justify-center flex-col gap-4">
       <div class="w-12 h-12 border-4 border-red-500/30 border-t-red-500 rounded-full animate-spin"></div>
       <p class="text-slate-200 font-semibold text-sm tracking-wide">Menganalisis screenshot…</p>
       <p class="text-slate-400 text-xs">Resolusi rendah · deteksi bubble &amp; jam</p>

@@ -44,6 +44,7 @@ let toastTimer = null;
 let lastOnlineState = navigator.onLine;
 let digitTemplatesCache = null;
 let swRegistration = null;
+let waitingWorker = null;
 
 // Ambil jam referensi utama (prioritas jam pada bubble balasan, lalu bubble pesan keluar)
 function getBaseTimestamp(metrics) {
@@ -165,7 +166,9 @@ function init() {
     btnDownloadSingle: document.getElementById('btnDownloadSingle'),
     toastNotif: document.getElementById('toastNotif'),
     networkDot: document.getElementById('networkDot'),
-    networkLabel: document.getElementById('networkLabel')
+    networkLabel: document.getElementById('networkLabel'),
+    swUpdateBanner: document.getElementById('swUpdateBanner'),
+    btnReloadSw: document.getElementById('btnReloadSw')
   };
 
   if (navigator.storage && navigator.storage.persist) {
@@ -230,7 +233,29 @@ function init() {
     }
   });
 
-  // Registrasi Service Worker dengan pembaruan otomatis tanpa HTTP cache
+  // Registrasi Service Worker dengan alur update aman tanpa memutus sesi edit aktif
+  if (ui.btnReloadSw) {
+    ui.btnReloadSw.addEventListener('click', () => {
+      if (!waitingWorker) return;
+      ui.btnReloadSw.disabled = true;
+      ui.btnReloadSw.textContent = 'Memuat...';
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    });
+  }
+
+  const handleSwUpdateReady = (worker) => {
+    if (!worker) return;
+    waitingWorker = worker;
+    if (!state.baseImg) {
+      worker.postMessage({ type: 'SKIP_WAITING' });
+      return;
+    }
+    if (ui.swUpdateBanner) {
+      ui.swUpdateBanner.classList.remove('hidden');
+      ui.swUpdateBanner.classList.add('flex');
+    }
+  };
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
@@ -238,7 +263,7 @@ function init() {
         reg.update().catch(() => {});
 
         if (reg.waiting) {
-          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          handleSwUpdateReady(reg.waiting);
         }
 
         reg.addEventListener('updatefound', () => {
@@ -247,7 +272,7 @@ function init() {
 
           newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              newWorker.postMessage({ type: 'SKIP_WAITING' });
+              handleSwUpdateReady(newWorker);
             }
           });
         });
@@ -921,6 +946,8 @@ function resetApp() {
   ui.exportSection.classList.remove('flex', 'flex-col');
 
   ui.canvasSingle.getContext('2d').clearRect(0, 0, ui.canvasSingle.width, ui.canvasSingle.height);
+  ui.canvasSingle.width = 0;
+  ui.canvasSingle.height = 0;
   ui.finalImageSingle.src = '';
 }
 

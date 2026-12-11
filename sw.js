@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v45';
+const CACHE_NAME = 'pod-retur-v46';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,6 @@ self.addEventListener('install', (event) => {
           )
         );
       })
-      .then(() => self.skipWaiting())
   );
 });
 
@@ -84,7 +83,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:'\) return;
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
   event.respondWith(fetchCacheFirst(event.request));
 });
