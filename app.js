@@ -15,6 +15,13 @@ const state = {
 // Low-res analysis (0.55–0.65 = balance speed vs accuracy on mobile)
 const ANALYSIS_SCALE = 0.58;
 
+let previewObjectUrl = null;
+let renderSeq = 0;
+
+function releaseImageResource(img) {
+  if (img && typeof img.close === 'function') img.close();
+}
+
 // Debounce renderCanvas so slider drags stay smooth
 let renderTimer = null;
 function scheduleRender() {
@@ -81,18 +88,27 @@ function setupControl(inputId, sliderId, decId, incId, stateKey) {
   const btnDec = document.getElementById(decId);
   const btnInc = document.getElementById(incId);
 
-  const updateVal = (newVal, force = false) => {
+  const updateVal = (newVal, force = false, commitInput = true) => {
     if (ui.toggleLock.checked && !force) return;
-    let num = parseInt(newVal, 10) || 0;
 
     const min = parseInt(slider.min, 10);
     const max = parseInt(slider.max, 10);
-    if (num < min) num = min;
-    if (num > max) num = max;
+    const parsed = parseInt(newVal, 10);
 
-    input.value = num;
-    slider.value = num;
-    state[stateKey] = num;
+    if (!commitInput) {
+      if (Number.isNaN(parsed)) return;
+      const clamped = Math.min(max, Math.max(min, parsed));
+      if (parsed > max) input.value = max;
+      slider.value = clamped;
+      state[stateKey] = clamped;
+    } else {
+      let num = Number.isNaN(parsed) ? min : parsed;
+      if (num < min) num = min;
+      if (num > max) num = max;
+      input.value = num;
+      slider.value = num;
+      state[stateKey] = num;
+    }
 
     try {
       localStorage.setItem('pod_retur_state', JSON.stringify({
@@ -107,10 +123,12 @@ function setupControl(inputId, sliderId, decId, incId, stateKey) {
     scheduleRender();
   };
 
-  input.addEventListener('input', (e) => updateVal(e.target.value));
-  slider.addEventListener('input', (e) => updateVal(e.target.value));
-  btnDec.addEventListener('click', () => updateVal(parseInt(input.value, 10) - 1));
-  btnInc.addEventListener('click', () => updateVal(parseInt(input.value, 10) + 1));
+  input.addEventListener('input', (e) => updateVal(e.target.value, false, false));
+  input.addEventListener('change', (e) => updateVal(e.target.value, false, true));
+  input.addEventListener('blur', (e) => updateVal(e.target.value, false, true));
+  slider.addEventListener('input', (e) => updateVal(e.target.value, false, true));
+  btnDec.addEventListener('click', () => updateVal((parseInt(input.value, 10) || 0) - 1, false, true));
+  btnInc.addEventListener('click', () => updateVal((parseInt(input.value, 10) || 0) + 1, false, true));
 
   return { input, slider, btnDec, btnInc, updateVal };
 }
@@ -269,104 +287,51 @@ function handleLock(e) {
   });
 }
 
-function compressImage(file, maxWidth = 1080, quality = 0.95) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Format gambar tidak valid.'));
-      img.onload = () => {
-        if (img.width <= maxWidth) {
-          resolve(img);
-          return;
-        }
+async function compressImage(file, maxWidth = 1080) {
+  const bitmap = await createImageBitmap(file);
+  if (bitmap.width <= maxWidth) return bitmap;
 
-        const canvas = document.createElement('canvas');
-        const scale = maxWidth / img.width;
-        canvas.width = maxWidth;
-        canvas.height = Math.round(img.height * scale);
+  const scale = maxWidth / bitmap.width;
+  const canvas = document.createElement('canvas');
+  canvas.width = maxWidth;
+  canvas.height = Math.round(bitmap.height * scale);
 
-        const tempCtx = canvas.getContext('2d');
-        tempCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
 
-        const compressedImg = new Image();
-        compressedImg.onload = () => resolve(compressedImg);
-        compressedImg.src = canvas.toDataURL('image/jpeg', quality);
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-// Cek piksel area bubble pesan keluar (hijau lembut)
-function isOutgoingBubbleColor(r, g, b) {
-  return (
-    g >= 226 &&
-    r >= 186 && r <= 238 &&
-    b >= 180 && b <= 232 &&
-    (g - r) >= 16 &&
-    (g - b) >= 20
-  );
-}
-
-// Cek piksel area bubble pesan masuk (putih netral, toleran kompresi JPEG)
-function isIncomingBubbleWhite(r, g, b) {
-  return (
-    r >= 243 &&
-    g >= 243 &&
-    b >= 243 &&
-    (r - b) <= 6 &&
-    Math.abs(r - g) <= 5
-  );
-}
-
-// Cek apakah piksel di dalam bubble putih merupakan tinta abu-abu jam
-function isReplyInkPixel(r, g, b) {
-  if ((r - b) > 8) return false;
-  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-  return lum < 228;
+  const resizedBitmap = await createImageBitmap(canvas);
+  canvas.width = 0;
+  canvas.height = 0;
+  return resizedBitmap;
 }
 
 // Hitung vektor fitur & profil kontur kiri-kanan dari matriks luminansi [gridH x gridW]
 function extractDigitFeatures(vec, gridW, gridH) {
   const leftProfile = new Float32Array(gridH);
   const rightProfile = new Float32Array(gridH);
-
   for (let gy = 0; gy < gridH; gy++) {
-    let firstX = gridW;
-    let lastX = -1;
+    let firstX = gridW, lastX = -1;
     for (let gx = 0; gx < gridW; gx++) {
       if (vec[gy * gridW + gx] >= 0.32) {
         if (gx < firstX) firstX = gx;
         if (gx > lastX) lastX = gx;
       }
     }
-    if (lastX >= firstX) {
-      leftProfile[gy] = firstX / (gridW - 1);
-      rightProfile[gy] = lastX / (gridW - 1);
-    } else {
-      leftProfile[gy] = 0.5;
-      rightProfile[gy] = 0.5;
-    }
+    leftProfile[gy] = lastX >= firstX ? firstX / (gridW - 1) : 0.5;
+    rightProfile[gy] = lastX >= firstX ? lastX / (gridW - 1) : 0.5;
   }
-
   return { vec, leftProfile, rightProfile };
 }
 
 // Buat template grid 16x20 + profil kontur untuk digit 0-9 dari font standar mobile
 function getDigitTemplates() {
   if (digitTemplatesCache) return digitTemplatesCache;
-
-  const gridW = 16;
-  const gridH = 20;
+  const gridW = 16, gridH = 20;
   const tempCanvas = document.createElement('canvas');
-  tempCanvas.width = 64;
-  tempCanvas.height = 64;
+  tempCanvas.width = 64; tempCanvas.height = 64;
   const tCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
-
   const templates = [];
+
   for (let d = 0; d <= 9; d++) {
     tCtx.fillStyle = '#FFFFFF';
     tCtx.fillRect(0, 0, 64, 64);
@@ -379,674 +344,380 @@ function getDigitTemplates() {
     let minX = 64, maxX = -1, minY = 64, maxY = -1;
     for (let y = 0; y < 64; y++) {
       for (let x = 0; x < 64; x++) {
-        const lum = imgData[(y * 64 + x) * 4];
-        if (lum < 225) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+        if (imgData[(y * 64 + x) * 4] < 225) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
         }
       }
     }
-
-    const bw = Math.max(1, maxX - minX + 1);
-    const bh = Math.max(1, maxY - minY + 1);
+    const bw = Math.max(1, maxX - minX + 1), bh = Math.max(1, maxY - minY + 1);
     const vec = new Float32Array(gridW * gridH);
-
     for (let gy = 0; gy < gridH; gy++) {
       const fy = minY + (gy / (gridH - 1)) * (bh - 1);
-      const y0 = Math.floor(fy);
-      const y1 = Math.min(63, y0 + 1);
-      const wy = fy - y0;
-
+      const y0 = Math.floor(fy), y1 = Math.min(63, y0 + 1), wy = fy - y0;
       for (let gx = 0; gx < gridW; gx++) {
         const fx = minX + (gx / (gridW - 1)) * (bw - 1);
-        const x0 = Math.floor(fx);
-        const x1 = Math.min(63, x0 + 1);
-        const wx = fx - x0;
-
-        const l00 = imgData[(y0 * 64 + x0) * 4];
-        const l10 = imgData[(y0 * 64 + x1) * 4];
-        const l01 = imgData[(y1 * 64 + x0) * 4];
-        const l11 = imgData[(y1 * 64 + x1) * 4];
-
-        const lum = (1 - wy) * ((1 - wx) * l00 + wx * l10) + wy * ((1 - wx) * l01 + wx * l11);
+        const x0 = Math.floor(fx), x1 = Math.min(63, x0 + 1), wx = fx - x0;
+        const lum = (1 - wy) * ((1 - wx) * imgData[(y0 * 64 + x0) * 4] + wx * imgData[(y0 * 64 + x1) * 4]) +
+                    wy * ((1 - wx) * imgData[(y1 * 64 + x0) * 4] + wx * imgData[(y1 * 64 + x1) * 4]);
         vec[gy * gridW + gx] = (255 - lum) / 255;
       }
     }
-
     const feats = extractDigitFeatures(vec, gridW, gridH);
-    templates.push({
-      digit: d,
-      aspect: bw / bh,
-      vec: feats.vec,
-      leftProfile: feats.leftProfile,
-      rightProfile: feats.rightProfile
-    });
+    templates.push({ digit: d, aspect: bw / bh, vec: feats.vec, leftProfile: feats.leftProfile, rightProfile: feats.rightProfile });
   }
-
   digitTemplatesCache = templates;
   return templates;
 }
 
-// Kenali 1 digit dari potongan blob piksel dengan interpolasi bilinear & profil kontur
-function classifyDigitFromBlob(data, imgW, blob) {
-  const templates = getDigitTemplates();
-  const gridW = 16;
-  const gridH = 20;
-
-  const bw = Math.max(1, blob.x2 - blob.x1 + 1);
-  const bh = Math.max(1, blob.y2 - blob.y1 + 1);
-  const aspect = bw / bh;
-
-  if (aspect < 0.44) {
-    return 1;
+function createAnalysisEngine() {
+  function detectDarkTheme(data, bw, bh) {
+    let sumLum = 0, count = 0;
+    for (let y = Math.floor(bh * 0.15); y < Math.floor(bh * 0.80); y += 8) {
+      for (let x = Math.floor(bw * 0.15); x < Math.floor(bw * 0.85); x += 8) {
+        const idx = (y * bw + x) * 4;
+        sumLum += 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        count++;
+      }
+    }
+    return count > 0 && (sumLum / count) < 95;
   }
 
-  const getLum = (x, y) => {
-    const cx = Math.max(blob.x1, Math.min(blob.x2, x));
-    const cy = Math.max(blob.y1, Math.min(blob.y2, y));
-    const idx = (cy * imgW + cx) * 4;
-    return 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-  };
-
-  let minLum = 255;
-  let maxLum = 0;
-  for (let y = blob.y1; y <= blob.y2; y++) {
-    for (let x = blob.x1; x <= blob.x2; x++) {
-      const lum = getLum(x, y);
-      if (lum < minLum) minLum = lum;
-      if (lum > maxLum) maxLum = lum;
-    }
+  function isOutgoingBubbleColor(r, g, b, isDark) {
+    if (!isDark) return g >= 226 && r >= 186 && r <= 238 && b >= 180 && b <= 232 && (g - r) >= 16 && (g - b) >= 20;
+    return r <= 52 && g >= 62 && g <= 145 && b >= 50 && b <= 130 && (g - r) >= 24 && (g - b) >= -6;
   }
 
-  const lumSpan = Math.max(18, maxLum - minLum);
-  const vec = new Float32Array(gridW * gridH);
-
-  for (let gy = 0; gy < gridH; gy++) {
-    const fy = blob.y1 + (gy / (gridH - 1)) * (bh - 1);
-    const y0 = Math.floor(fy);
-    const y1 = Math.min(blob.y2, y0 + 1);
-    const wy = fy - y0;
-
-    for (let gx = 0; gx < gridW; gx++) {
-      const fx = blob.x1 + (gx / (gridW - 1)) * (bw - 1);
-      const x0 = Math.floor(fx);
-      const x1 = Math.min(blob.x2, x0 + 1);
-      const wx = fx - x0;
-
-      const l00 = getLum(x0, y0);
-      const l10 = getLum(x1, y0);
-      const l01 = getLum(x0, y1);
-      const l11 = getLum(x1, y1);
-
-      const lum = (1 - wy) * ((1 - wx) * l00 + wx * l10) + wy * ((1 - wx) * l01 + wx * l11);
-      vec[gy * gridW + gx] = Math.max(0, Math.min(1, (maxLum - lum) / lumSpan));
-    }
+  function isIncomingBubbleBg(r, g, b, isDark) {
+    if (!isDark) return r >= 243 && g >= 243 && b >= 243 && (r - b) <= 6 && Math.abs(r - g) <= 5;
+    return r >= 24 && r <= 56 && g >= 34 && g <= 66 && b >= 40 && b <= 74 && (b - r) >= 2 && (b - r) <= 24 && Math.abs(g - r) <= 16;
   }
 
-  const feats = extractDigitFeatures(vec, gridW, gridH);
+  function isWallpaperOutside(r, g, b, isDark) {
+    return isDark ? (r <= 21 && g <= 29 && b <= 37) : ((r - b) >= 8);
+  }
 
-  let bestDigit = 0;
-  let bestScore = -Infinity;
+  function isReplyInkPixel(r, g, b, isDark) {
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    return isDark ? lum > 82 : ((r - b) <= 8 && lum < 228);
+  }
 
-  for (let t = 0; t < templates.length; t++) {
-    const tpl = templates[t];
-    if (tpl.digit === 1 && aspect > 0.54) continue;
-
-    let dot = 0;
-    let normA = 0;
-    let normB = 0;
-    for (let i = 0; i < vec.length; i++) {
-      dot += vec[i] * tpl.vec[i];
-      normA += vec[i] * vec[i];
-      normB += tpl.vec[i] * tpl.vec[i];
-    }
-    const sim = dot / (Math.sqrt(normA * normB) || 1);
-
-    let profileDiff = 0;
+  function extractFeatures(vec, gridW, gridH) {
+    const leftProfile = new Float32Array(gridH), rightProfile = new Float32Array(gridH);
     for (let gy = 0; gy < gridH; gy++) {
-      profileDiff += Math.abs(feats.leftProfile[gy] - tpl.leftProfile[gy]);
-      profileDiff += Math.abs(feats.rightProfile[gy] - tpl.rightProfile[gy]);
+      let firstX = gridW, lastX = -1;
+      for (let gx = 0; gx < gridW; gx++) {
+        if (vec[gy * gridW + gx] >= 0.32) { if (gx < firstX) firstX = gx; if (gx > lastX) lastX = gx; }
+      }
+      leftProfile[gy] = lastX >= firstX ? firstX / (gridW - 1) : 0.5;
+      rightProfile[gy] = lastX >= firstX ? lastX / (gridW - 1) : 0.5;
     }
-    const profileSim = 1 - profileDiff / (gridH * 2);
-
-    const aspectPenalty = Math.abs(aspect - tpl.aspect) * 0.25;
-    const score = sim * 0.65 + profileSim * 0.35 - aspectPenalty;
-
-    if (score > bestScore) {
-      bestScore = score;
-      bestDigit = tpl.digit;
-    }
+    return { vec, leftProfile, rightProfile };
   }
 
-  return bestDigit;
-}
+  function classifyDigitFromBlob(data, imgW, blob, templates, isDark) {
+    const gridW = 16, gridH = 20, bw = Math.max(1, blob.x2 - blob.x1 + 1), bh = Math.max(1, blob.y2 - blob.y1 + 1), aspect = bw / bh;
+    if (aspect < 0.44) return 1;
+    const getLum = (x, y) => {
+      const idx = (Math.max(blob.y1, Math.min(blob.y2, y)) * imgW + Math.max(blob.x1, Math.min(blob.x2, x))) * 4;
+      return 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+    };
+    let minLum = 255, maxLum = 0;
+    for (let y = blob.y1; y <= blob.y2; y++) for (let x = blob.x1; x <= blob.x2; x++) {
+      const lum = getLum(x, y); if (lum < minLum) minLum = lum; if (lum > maxLum) maxLum = lum;
+    }
+    const lumSpan = Math.max(18, maxLum - minLum), vec = new Float32Array(gridW * gridH);
+    for (let gy = 0; gy < gridH; gy++) {
+      const fy = blob.y1 + (gy / (gridH - 1)) * (bh - 1), y0 = Math.floor(fy), y1 = Math.min(blob.y2, y0 + 1), wy = fy - y0;
+      for (let gx = 0; gx < gridW; gx++) {
+        const fx = blob.x1 + (gx / (gridW - 1)) * (bw - 1), x0 = Math.floor(fx), x1 = Math.min(blob.x2, x0 + 1), wx = fx - x0;
+        const lum = (1 - wy) * ((1 - wx) * getLum(x0, y0) + wx * getLum(x1, y0)) + wy * ((1 - wx) * getLum(x0, y1) + wx * getLum(x1, y1));
+        vec[gy * gridW + gx] = Math.max(0, Math.min(1, isDark ? (lum - minLum) / lumSpan : (maxLum - lum) / lumSpan));
+      }
+    }
+    const feats = extractFeatures(vec, gridW, gridH);
+    let bestDigit = 0, bestScore = -Infinity;
+    for (let t = 0; t < templates.length; t++) {
+      const tpl = templates[t]; if (tpl.digit === 1 && aspect > 0.54) continue;
+      let dot = 0, normA = 0, normB = 0;
+      for (let i = 0; i < vec.length; i++) { dot += vec[i] * tpl.vec[i]; normA += vec[i] * vec[i]; normB += tpl.vec[i] * tpl.vec[i]; }
+      let pDiff = 0;
+      for (let gy = 0; gy < gridH; gy++) pDiff += Math.abs(feats.leftProfile[gy] - tpl.leftProfile[gy]) + Math.abs(feats.rightProfile[gy] - tpl.rightProfile[gy]);
+      const score = (dot / (Math.sqrt(normA * normB) || 1)) * 0.65 + (1 - pDiff / (gridH * 2)) * 0.35 - Math.abs(aspect - tpl.aspect) * 0.25;
+      if (score > bestScore) { bestScore = score; bestDigit = tpl.digit; }
+    }
+    return bestDigit;
+  }
 
-// Ekstrak jam HH:MM dari kumpulan blob
-function recognizeTimeFromBlobs(data, imgW, digitBlobs, isInkFn) {
-  if (!digitBlobs || digitBlobs.length === 0) return null;
+  function recognizeTimeFromBlobs(data, imgW, digitBlobs, isInkFn, templates, isDark) {
+    if (!digitBlobs || digitBlobs.length === 0) return null;
+    const expanded = [], heights = digitBlobs.map((b) => b.y2 - b.y1 + 1).sort((a, b) => a - b);
+    const medianH = heights[Math.floor(heights.length / 2)] || 10;
+    for (let i = 0; i < digitBlobs.length; i++) {
+      const b = digitBlobs[i], bw = b.x2 - b.x1 + 1, bh = b.y2 - b.y1 + 1;
+      if (bh >= medianH * 0.68 && bw > bh * 0.92 && bw <= bh * 1.65) {
+        const midX = Math.floor((b.x1 + b.x2) / 2);
+        expanded.push({ x1: b.x1, x2: midX, y1: b.y1, y2: b.y2 }, { x1: midX + 1, x2: b.x2, y1: b.y1, y2: b.y2 });
+      } else if (bh >= medianH * 0.68 && bw > bh * 1.65 && bw <= bh * 3.8) {
+        const parts = bw > bh * 2.5 ? 4 : 3, step = bw / parts;
+        for (let p = 0; p < parts; p++) {
+          const px1 = Math.round(b.x1 + p * step), px2 = p === parts - 1 ? b.x2 : Math.round(b.x1 + (p + 1) * step) - 1;
+          if (px2 >= px1) expanded.push({ x1: px1, x2: px2, y1: b.y1, y2: b.y2 });
+        }
+      } else expanded.push(b);
+    }
+    const maxH = Math.max(...expanded.map((b) => b.y2 - b.y1 + 1));
+    const numericBlobs = expanded.filter((b) => {
+      const bh = b.y2 - b.y1 + 1; if (bh < maxH * 0.70) return false;
+      for (let y = b.y1 + Math.floor(bh * 0.38); y <= b.y1 + Math.ceil(bh * 0.62); y++)
+        for (let x = b.x1; x <= b.x2; x++) if (isInkFn(data[(y * imgW + x) * 4], data[(y * imgW + x) * 4 + 1], data[(y * imgW + x) * 4 + 2], isDark)) return true;
+      return false;
+    });
+    if (numericBlobs.length < 4) return null;
+    const four = numericBlobs.slice(-4);
+    const hh = classifyDigitFromBlob(data, imgW, four[0], templates, isDark) * 10 + classifyDigitFromBlob(data, imgW, four[1], templates, isDark);
+    const mm = classifyDigitFromBlob(data, imgW, four[2], templates, isDark) * 10 + classifyDigitFromBlob(data, imgW, four[3], templates, isDark);
+    return (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) ? `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` : null;
+  }
 
-  const expanded = [];
-  const heights = digitBlobs.map((b) => b.y2 - b.y1 + 1).sort((a, b) => a - b);
-  const medianH = heights[Math.floor(heights.length / 2)] || 10;
 
-  for (let i = 0; i < digitBlobs.length; i++) {
-    const b = digitBlobs[i];
-    const bw = b.x2 - b.x1 + 1;
-    const bh = b.y2 - b.y1 + 1;
-    if (bh >= medianH * 0.68 && bw > bh * 0.92 && bw <= bh * 1.65) {
-      const midX = Math.floor((b.x1 + b.x2) / 2);
-      expanded.push({ x1: b.x1, x2: midX, y1: b.y1, y2: b.y2 });
-      expanded.push({ x1: midX + 1, x2: b.x2, y1: b.y1, y2: b.y2 });
-    } else if (bh >= medianH * 0.68 && bw > bh * 1.65 && bw <= bh * 3.8) {
-      const parts = bw > bh * 2.5 ? 4 : 3;
-      const step = bw / parts;
-      for (let p = 0; p < parts; p++) {
-        const px1 = Math.round(b.x1 + p * step);
-        const px2 = p === parts - 1 ? b.x2 : Math.round(b.x1 + (p + 1) * step) - 1;
-        if (px2 >= px1) {
-          expanded.push({ x1: px1, x2: px2, y1: b.y1, y2: b.y2 });
+
+  function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY, outgoingTimeBox, templates, isDark) {
+    const scanStartY = bubbleBottom + Math.round(6 * scale);
+    const scanEndY = footerTopY - Math.round(12 * scale);
+    if (scanEndY <= scanStartY + Math.round(24 * scale)) return null;
+
+    const leftSearchStart = Math.round(20 * scale), leftMaxBound = Math.round(bw * 0.34);
+    const rightSearchEnd = Math.round(bw * 0.90), minTotalPerRow = Math.round(65 * scale);
+    let replyTop = -1, replyBottom = -1;
+    const rowBounds = new Map();
+
+    for (let y = scanStartY; y <= scanEndY; y++) {
+      let firstX = -1;
+      for (let x = leftSearchStart; x <= leftMaxBound; x++) {
+        const idx = (y * bw + x) * 4;
+        if (isIncomingBubbleBg(data[idx], data[idx + 1], data[idx + 2], isDark)) { firstX = x; break; }
+      }
+      if (firstX !== -1) {
+        let lastX = firstX, wallRun = 0;
+        for (let x = firstX; x <= rightSearchEnd; x++) {
+          const idx = (y * bw + x) * 4;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          if (isIncomingBubbleBg(r, g, b, isDark)) { lastX = x; wallRun = 0; }
+          else if (isWallpaperOutside(r, g, b, isDark)) { if (++wallRun >= 2) break; }
+          else { wallRun = 0; }
+        }
+        if (lastX - firstX >= minTotalPerRow) {
+          if (replyTop === -1) replyTop = y;
+          replyBottom = y;
+          rowBounds.set(y, { left: firstX, right: lastX });
+          continue;
         }
       }
+      if (replyTop !== -1 && y - replyBottom > Math.round(8 * scale)) break;
+    }
+
+    if (replyTop === -1 || replyBottom - replyTop < Math.round(24 * scale)) return null;
+    const allL = [], allR = [];
+    rowBounds.forEach((b) => { allL.push(b.left); allR.push(b.right); });
+    allL.sort((a, b) => a - b); allR.sort((a, b) => a - b);
+    const replyLeft = allL.length ? allL[Math.floor(allL.length / 2)] : Math.round(52 * scale);
+    const replyRight = allR.length ? allR[Math.floor(allR.length / 2)] : Math.round(315 * scale);
+
+    const sIdx = (Math.min(replyBottom - 3, replyTop + Math.round(6 * scale)) * bw + Math.min(replyRight - 4, replyLeft + Math.round(12 * scale))) * 4;
+    const replyBgColor = isIncomingBubbleBg(data[sIdx], data[sIdx + 1], data[sIdx + 2], isDark)
+      ? `rgb(${data[sIdx]}, ${data[sIdx + 1]}, ${data[sIdx + 2]})`
+      : (isDark ? 'rgb(31, 44, 52)' : 'rgb(255, 255, 255)');
+
+    const outW = outgoingTimeBox ? Math.max(Math.round(42 * scale), outgoingTimeBox.x2 - outgoingTimeBox.x1) : Math.round(68 * scale);
+    const outH = outgoingTimeBox ? Math.max(Math.round(12 * scale), outgoingTimeBox.y2 - outgoingTimeBox.y1) : Math.round(20 * scale);
+    const edgeM = Math.max(1, Math.round(2 * scale));
+    const rTop = Math.max(replyTop + Math.round(4 * scale), replyBottom - Math.round(outH * 1.95));
+    const rBot = Math.max(rTop + 4, replyBottom - edgeM);
+    const rLeft = Math.max(replyLeft + Math.round(10 * scale), replyRight - Math.round(outW + 56 * scale));
+    const rRight = Math.max(rLeft + 6, replyRight - edgeM);
+
+    const rBlobs = [];
+    let cur = null;
+    for (let x = rLeft; x <= rRight; x++) {
+      let ink = 0, cTop = 99999, cBot = -1;
+      for (let y = rTop; y <= rBot; y++) {
+        const rb = rowBounds.get(y);
+        if (!rb || x < rb.left + edgeM || x > rb.right - edgeM) continue;
+        const idx = (y * bw + x) * 4;
+        if (isReplyInkPixel(data[idx], data[idx + 1], data[idx + 2], isDark)) {
+          ink++; if (y < cTop) cTop = y; if (y > cBot) cBot = y;
+        }
+      }
+      if (ink >= 1) {
+        if (!cur) cur = { x1: x, x2: x, y1: cTop, y2: cBot };
+        else { cur.x2 = x; if (cTop < cur.y1) cur.y1 = cTop; if (cBot > cur.y2) cur.y2 = cBot; }
+      } else if (cur) { rBlobs.push(cur); cur = null; }
+    }
+    if (cur) rBlobs.push(cur);
+
+    const zoneL = replyRight - Math.round(outW + 32 * scale);
+    const baseBlobs = rBlobs.filter((b) => b.x2 >= zoneL && (b.y2 - b.y1) >= Math.max(4, Math.round(outH * 0.45)) && (b.y2 - b.y1) <= Math.round(outH * 1.50));
+    let replyTimeBox, replyTimeStr = null, leftNeighborGap = Math.round(16 * scale);
+
+    if (baseBlobs.length >= 1) {
+      const sel = [baseBlobs[baseBlobs.length - 1]];
+      const maxR = sel[0].x2, refB = sel[0].y2;
+      for (let i = baseBlobs.length - 2; i >= 0; i--) {
+        const cand = baseBlobs[i], gap = sel[0].x1 - cand.x2;
+        if (sel.length < 5 && gap <= Math.max(4, Math.round(11 * scale)) && (maxR - cand.x1) <= Math.max(Math.round(56 * scale), Math.round(outW * 1.25)) && (cand.y2 - cand.y1 + 1) <= Math.round(outH * 1.30) && Math.abs(cand.y2 - refB) <= Math.max(3, Math.round(4 * scale))) {
+          sel.unshift(cand);
+        } else { leftNeighborGap = Math.max(2, gap); break; }
+      }
+      for (let i = rBlobs.length - 1; i >= 0; i--) {
+        if (rBlobs[i].x2 < sel[0].x1 - 2) { leftNeighborGap = Math.max(2, sel[0].x1 - rBlobs[i].x2); break; }
+      }
+      replyTimeStr = recognizeTimeFromBlobs(data, bw, sel, isReplyInkPixel, templates, isDark);
+      replyTimeBox = { x1: Math.min(...sel.map((b) => b.x1)), x2: Math.max(...sel.map((b) => b.x2)), y1: Math.min(...sel.map((b) => b.y1)), y2: Math.max(...sel.map((b) => b.y2)) };
     } else {
-      expanded.push(b);
-    }
-  }
-
-  const maxH = Math.max(...expanded.map((b) => b.y2 - b.y1 + 1));
-
-  const numericBlobs = expanded.filter((b) => {
-    const bh = b.y2 - b.y1 + 1;
-    if (bh < maxH * 0.70) return false;
-
-    const midY1 = b.y1 + Math.floor(bh * 0.38);
-    const midY2 = b.y1 + Math.ceil(bh * 0.62);
-    let midInk = 0;
-    for (let y = midY1; y <= midY2; y++) {
-      for (let x = b.x1; x <= b.x2; x++) {
-        const idx = (y * imgW + x) * 4;
-        if (isInkFn(data[idx], data[idx + 1], data[idx + 2])) {
-          midInk++;
-        }
-      }
-    }
-    return midInk >= 1;
-  });
-
-  if (numericBlobs.length < 4) return null;
-
-  const four = numericBlobs.slice(-4);
-  const d0 = classifyDigitFromBlob(data, imgW, four[0]);
-  const d1 = classifyDigitFromBlob(data, imgW, four[1]);
-  const d2 = classifyDigitFromBlob(data, imgW, four[2]);
-  const d3 = classifyDigitFromBlob(data, imgW, four[3]);
-
-  const hh = d0 * 10 + d1;
-  const mm = d2 * 10 + d3;
-  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
-
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-}
-
-// Deteksi bubble putih balasan di bawah bubble pesan keluar + koordinat & angka jam aslinya
-function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY, outgoingTimeBox) {
-  const scanStartY = bubbleBottom + Math.round(6 * scale);
-  const scanEndY = footerTopY - Math.round(12 * scale);
-  if (scanEndY <= scanStartY + Math.round(24 * scale)) return null;
-
-  const leftSearchStart = Math.round(20 * scale);
-  const leftMaxBound = Math.round(bw * 0.34);
-  const rightSearchEnd = Math.round(bw * 0.90);
-  const minTotalWhitePerRow = Math.round(65 * scale);
-
-  let replyTop = -1;
-  let replyBottom = -1;
-  const rowBounds = new Map();
-
-  for (let y = scanStartY; y <= scanEndY; y++) {
-    let firstWhiteX = -1;
-    for (let x = leftSearchStart; x <= leftMaxBound; x++) {
-      const idx = (y * bw + x) * 4;
-      if (isIncomingBubbleWhite(data[idx], data[idx + 1], data[idx + 2])) {
-        firstWhiteX = x;
-        break;
-      }
+      const rPad = Math.max(4, Math.round(14 * scale));
+      const bPad = outgoingTimeBox ? Math.max(Math.round(8 * scale), Math.min(Math.round(24 * scale), bubbleBottom - outgoingTimeBox.y2)) : Math.round(14 * scale);
+      replyTimeBox = { x1: replyRight - rPad - outW, x2: replyRight - rPad, y1: replyBottom - bPad - outH, y2: replyBottom - bPad };
     }
 
-    if (firstWhiteX !== -1) {
-      let lastWhiteX = firstWhiteX;
-      let wallpaperRun = 0;
-
-      for (let x = firstWhiteX; x <= rightSearchEnd; x++) {
+    const inkSamples = [];
+    for (let y = replyTimeBox.y1; y <= replyTimeBox.y2; y++) {
+      for (let x = replyTimeBox.x1; x <= replyTimeBox.x2; x++) {
         const idx = (y * bw + x) * 4;
         const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-
-        if (isIncomingBubbleWhite(r, g, b)) {
-          lastWhiteX = x;
-          wallpaperRun = 0;
-        } else if ((r - b) >= 8) {
-          // Keluar ke wallpaper krem di luar bubble: hentikan pemindaian baris ini
-          wallpaperRun++;
-          if (wallpaperRun >= 2) {
-            break;
-          }
-        } else {
-          // Masih di dalam bubble (teks/angka jam/anti-aliasing abu-abu netral): lanjutkan ke kanan
-          wallpaperRun = 0;
-        }
-      }
-
-      if (lastWhiteX - firstWhiteX >= minTotalWhitePerRow) {
-        if (replyTop === -1) replyTop = y;
-        replyBottom = y;
-        rowBounds.set(y, { left: firstWhiteX, right: lastWhiteX });
-        continue;
+        if (isReplyInkPixel(r, g, b, isDark)) inkSamples.push({ r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b });
       }
     }
-
-    if (replyTop !== -1 && y - replyBottom > Math.round(8 * scale)) {
-      break;
+    let replyTimeInkColor = isDark ? 'rgb(134, 150, 160)' : 'rgb(102, 119, 129)';
+    if (inkSamples.length >= 4) {
+      inkSamples.sort((a, b) => isDark ? b.lum - a.lum : a.lum - b.lum);
+      const cnt = Math.max(3, Math.floor(inkSamples.length * 0.30));
+      let sR = 0, sG = 0, sB = 0;
+      for (let i = 0; i < cnt; i++) { sR += inkSamples[i].r; sG += inkSamples[i].g; sB += inkSamples[i].b; }
+      replyTimeInkColor = `rgb(${Math.round(sR / cnt)}, ${Math.round(sG / cnt)}, ${Math.round(sB / cnt)})`;
     }
+    return { replyTop, replyBottom, replyLeft, replyRight, replyBgColor, replyTimeBox, replyTimeInkColor, replyTimeStr, leftNeighborGap };
   }
 
-  if (replyTop === -1 || replyBottom - replyTop < Math.round(24 * scale)) {
-    return null;
-  }
-
-  const allLefts = [];
-  const allRights = [];
-  rowBounds.forEach((b) => {
-    allLefts.push(b.left);
-    allRights.push(b.right);
-  });
-  allLefts.sort((a, b) => a - b);
-  allRights.sort((a, b) => a - b);
-
-  const replyLeft = allLefts.length
-    ? allLefts[Math.floor(allLefts.length / 2)]
-    : Math.round(52 * scale);
-  const replyRight = allRights.length
-    ? allRights[Math.floor(allRights.length / 2)]
-    : Math.round(315 * scale);
-
-  // Sampel warna putih bersih di dalam bubble reply
-  const sampleX = Math.min(replyRight - 4, replyLeft + Math.round(12 * scale));
-  const sampleY = Math.min(replyBottom - 3, replyTop + Math.round(6 * scale));
-  const sIdx = (sampleY * bw + sampleX) * 4;
-  const replyBgColor = isIncomingBubbleWhite(data[sIdx], data[sIdx + 1], data[sIdx + 2])
-    ? `rgb(${data[sIdx]}, ${data[sIdx + 1]}, ${data[sIdx + 2]})`
-    : 'rgb(255, 255, 255)';
-
-  // Pindai hanya baris bawah bubble putih tempat jam (HH:MM) berada
-  const outW = outgoingTimeBox
-    ? Math.max(Math.round(42 * scale), outgoingTimeBox.x2 - outgoingTimeBox.x1)
-    : Math.round(68 * scale);
-  const outH = outgoingTimeBox
-    ? Math.max(Math.round(12 * scale), outgoingTimeBox.y2 - outgoingTimeBox.y1)
-    : Math.round(20 * scale);
-
-  const edgeMargin = Math.max(1, Math.round(2 * scale));
-  const rScanTop = Math.max(replyTop + Math.round(4 * scale), replyBottom - Math.round(outH * 1.95));
-  const rScanBottom = Math.max(rScanTop + 4, replyBottom - edgeMargin);
-  const rScanLeft = Math.max(replyLeft + Math.round(10 * scale), replyRight - Math.round(outW + 56 * scale));
-  const rScanRight = Math.max(rScanLeft + 6, replyRight - edgeMargin);
-
-  const rBlobs = [];
-  let curBlob = null;
-
-  for (let x = rScanLeft; x <= rScanRight; x++) {
-    let inkPixels = 0;
-    let colTop = 99999;
-    let colBot = -1;
-
-    for (let y = rScanTop; y <= rScanBottom; y++) {
-      const rb = rowBounds.get(y);
-      if (!rb) continue;
-      if (x < rb.left + edgeMargin || x > rb.right - edgeMargin) continue;
-
-      const idx = (y * bw + x) * 4;
-      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      if (isReplyInkPixel(r, g, b)) {
-        inkPixels++;
-        if (y < colTop) colTop = y;
-        if (y > colBot) colBot = y;
+  function analyze(data, bw, bh, fullW, fullH, templates) {
+    const invScale = fullW / bw, scale = bw / 1080, isDark = detectDarkTheme(data, bw, bh);
+    const getPixel = (x, y) => { const idx = (y * bw + x) * 4; return [data[idx], data[idx + 1], data[idx + 2]]; };
+    let bubbleTop = -1, bubbleBottom = -1;
+    for (let y = Math.floor(bh * 0.10); y <= Math.floor(bh * 0.92); y++) {
+      let rowCount = 0;
+      for (let x = Math.floor(bw * 0.15); x < Math.floor(bw * 0.96); x += 3) {
+        const [r, g, b] = getPixel(x, y);
+        if (isOutgoingBubbleColor(r, g, b, isDark)) rowCount += 3;
       }
+      if (rowCount >= Math.floor(bw * 0.25)) { if (bubbleTop === -1) bubbleTop = y; bubbleBottom = y; }
     }
+    if (bubbleTop === -1 || bubbleBottom <= bubbleTop + Math.round(60 * scale)) { bubbleTop = Math.round(585 * scale); bubbleBottom = Math.round(1150 * scale); }
 
-    if (inkPixels >= 1) {
-      if (!curBlob) {
-        curBlob = { x1: x, x2: x, y1: colTop, y2: colBot };
-      } else {
-        curBlob.x2 = x;
-        if (colTop < curBlob.y1) curBlob.y1 = colTop;
-        if (colBot > curBlob.y2) curBlob.y2 = colBot;
+    const midY = Math.floor((bubbleTop + bubbleBottom) / 2);
+    let bubbleLeft = Math.round(168 * scale), bubbleRight = bw - Math.round(38 * scale);
+    for (let x = Math.round(60 * scale); x < Math.round(bw * 0.65); x++) { const [r, g, b] = getPixel(x, midY); if (isOutgoingBubbleColor(r, g, b, isDark)) { bubbleLeft = x; break; } }
+    for (let x = bw - Math.round(10 * scale); x > Math.round(bw * 0.55); x--) { const [r, g, b] = getPixel(x, midY); if (isOutgoingBubbleColor(r, g, b, isDark)) { bubbleRight = x; break; } }
+
+    const tTop = Math.max(bubbleTop + Math.round(10 * scale), bubbleBottom - Math.round(48 * scale));
+    const tBot = Math.max(tTop + 8, bubbleBottom - Math.round(6 * scale));
+    const tLeft = Math.max(bubbleLeft + Math.round(20 * scale), bubbleRight - Math.round(210 * scale));
+    const tRight = Math.min(bw - 4, bubbleRight - Math.round(8 * scale));
+    const blobs = []; let cur = null;
+    for (let x = tLeft; x <= tRight; x++) {
+      let ink = 0, cTop = 99999, cBot = -1;
+      for (let y = tTop; y <= tBot; y++) {
+        const [r, g, b] = getPixel(x, y);
+        if (!isOutgoingBubbleColor(r, g, b, isDark)) { ink++; if (y < cTop) cTop = y; if (y > cBot) cBot = y; }
       }
-    } else if (curBlob) {
-      rBlobs.push(curBlob);
-      curBlob = null;
+      if (ink >= 1) { if (!cur) cur = { x1: x, x2: x, y1: cTop, y2: cBot }; else { cur.x2 = x; if (cTop < cur.y1) cur.y1 = cTop; if (cBot > cur.y2) cur.y2 = cBot; } }
+      else if (cur) { blobs.push(cur); cur = null; }
     }
-  }
-  if (curBlob) rBlobs.push(curBlob);
+    if (cur) blobs.push(cur);
 
-  // Filter hanya blob pada zona jam di sudut kanan bawah bubble putih
-  const timestampZoneLeft = replyRight - Math.round(outW + 32 * scale);
-  const baselineBlobs = rBlobs.filter(
-    (b) =>
-      b.x2 >= timestampZoneLeft &&
-      (b.y2 - b.y1) >= Math.max(4, Math.round(outH * 0.45)) &&
-      (b.y2 - b.y1) <= Math.round(outH * 1.50)
-  );
-
-  let replyTimeBox;
-  let replyTimeStr = null;
-  let leftNeighborGap = Math.round(16 * scale);
-
-  if (baselineBlobs.length >= 1) {
-    const selected = [baselineBlobs[baselineBlobs.length - 1]];
-    const maxRight = selected[0].x2;
-    const refBottomY = selected[0].y2;
-    const maxTimestampWidth = Math.max(Math.round(56 * scale), Math.round(outW * 1.25));
-    const maxCharGap = Math.max(4, Math.round(11 * scale));
-
-    for (let i = baselineBlobs.length - 2; i >= 0; i--) {
-      const candidate = baselineBlobs[i];
-      const gap = selected[0].x1 - candidate.x2;
-      const totalW = maxRight - candidate.x1;
-      const candH = candidate.y2 - candidate.y1 + 1;
-      const baselineDiff = Math.abs(candidate.y2 - refBottomY);
-
-      if (
-        selected.length < 5 &&
-        gap <= maxCharGap &&
-        totalW <= maxTimestampWidth &&
-        candH <= Math.round(outH * 1.30) &&
-        baselineDiff <= Math.max(3, Math.round(4 * scale))
-      ) {
-        selected.unshift(candidate);
-      } else {
-        leftNeighborGap = Math.max(2, gap);
-        break;
+    const nonTick = blobs.filter((b) => {
+      const cx = Math.floor((b.x1 + b.x2) / 2);
+      if (cx >= bubbleRight - Math.round(56 * scale) || cx < bubbleRight - Math.round(170 * scale)) return false;
+      let col = 0, tot = 0;
+      for (let y = b.y1; y <= b.y2; y++) for (let x = b.x1; x <= b.x2; x++) {
+        const [r, g, bv] = getPixel(x, y);
+        if (!isOutgoingBubbleColor(r, g, bv, isDark)) { tot++; if ((g - r) >= 24 || (bv - r) >= 30) col++; }
       }
-    }
+      return tot > 0 && col / tot < 0.45;
+    });
 
-    const firstSelectedX1 = selected[0].x1;
-    for (let i = rBlobs.length - 1; i >= 0; i--) {
-      if (rBlobs[i].x2 < firstSelectedX1 - 2) {
-        leftNeighborGap = Math.max(2, firstSelectedX1 - rBlobs[i].x2);
-        break;
+    const outgoingTimeStr = recognizeTimeFromBlobs(data, bw, nonTick, (r, g, b, d) => !isOutgoingBubbleColor(r, g, b, d), templates, isDark);
+    const timeBox = nonTick.length >= 1
+      ? { x1: Math.min(...nonTick.map((b) => b.x1)), x2: Math.max(...nonTick.map((b) => b.x2)), y1: Math.min(...nonTick.map((b) => b.y1)), y2: Math.max(...nonTick.map((b) => b.y2)) }
+      : { x1: bubbleRight - Math.round(156 * scale), x2: bubbleRight - Math.round(76 * scale), y1: bubbleBottom - Math.round(36 * scale), y2: bubbleBottom - Math.round(15 * scale) };
+
+    let footerTopY = bh - Math.round(154 * scale);
+    for (let y = bh - Math.round(18 * scale); y > bh - Math.round(260 * scale); y -= 2) {
+      let pill = 0;
+      for (let x = Math.round(110 * scale); x < Math.round(740 * scale); x += 5) {
+        const [r, g, b] = getPixel(x, y);
+        if (isDark ? (r >= 26 && r <= 56 && g >= 36 && g <= 66 && b >= 42 && b <= 74) : (r >= 248 && g >= 248 && b >= 248)) pill += 5;
       }
+      if (pill >= Math.round(500 * scale)) footerTopY = y - Math.round(14 * scale);
     }
+    footerTopY = Math.max(bh - Math.round(230 * scale), Math.min(bh - Math.round(110 * scale), footerTopY));
 
-    replyTimeStr = recognizeTimeFromBlobs(data, bw, selected, isReplyInkPixel);
-
-    replyTimeBox = {
-      x1: Math.min(...selected.map((b) => b.x1)),
-      x2: Math.max(...selected.map((b) => b.x2)),
-      y1: Math.min(...selected.map((b) => b.y1)),
-      y2: Math.max(...selected.map((b) => b.y2))
-    };
-  } else {
-    const rightPad = Math.max(4, Math.round(14 * scale));
-    const botPad = outgoingTimeBox
-      ? Math.max(Math.round(8 * scale), Math.min(Math.round(24 * scale), bubbleBottom - outgoingTimeBox.y2))
-      : Math.round(14 * scale);
-    replyTimeBox = {
-      x1: replyRight - rightPad - outW,
-      x2: replyRight - rightPad,
-      y1: replyBottom - botPad - outH,
-      y2: replyBottom - botPad
+    const rb = detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY, timeBox, templates, isDark);
+    const sc = (v) => Math.round(v * invScale);
+    return {
+      bw: fullW, bh: fullH, scale: fullW / 1080, isDarkMode: isDark,
+      bubbleTop: sc(bubbleTop), bubbleBottom: sc(bubbleBottom), bubbleLeft: sc(bubbleLeft), bubbleRight: sc(bubbleRight),
+      timeBox: { x1: sc(timeBox.x1), x2: sc(timeBox.x2), y1: sc(timeBox.y1), y2: sc(timeBox.y2) },
+      outgoingTimeStr, footerTopY: sc(footerTopY),
+      replyBubble: rb ? {
+        replyTop: sc(rb.replyTop), replyBottom: sc(rb.replyBottom), replyLeft: sc(rb.replyLeft), replyRight: sc(rb.replyRight),
+        replyBgColor: rb.replyBgColor,
+        replyTimeBox: { x1: sc(rb.replyTimeBox.x1), x2: sc(rb.replyTimeBox.x2), y1: sc(rb.replyTimeBox.y1), y2: sc(rb.replyTimeBox.y2) },
+        replyTimeInkColor: rb.replyTimeInkColor, replyTimeStr: rb.replyTimeStr,
+        leftNeighborGap: Math.round((rb.leftNeighborGap || 12) * invScale)
+      } : null
     };
   }
-
-  // Sampel warna tinta abu-abu asli dari piksel tinta di dalam replyTimeBox
-  const inkSamples = [];
-  for (let y = replyTimeBox.y1; y <= replyTimeBox.y2; y++) {
-    for (let x = replyTimeBox.x1; x <= replyTimeBox.x2; x++) {
-      const idx = (y * bw + x) * 4;
-      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      if (isReplyInkPixel(r, g, b)) {
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        inkSamples.push({ r, g, b, lum });
-      }
-    }
-  }
-
-  let replyTimeInkColor = 'rgb(102, 119, 129)';
-  if (inkSamples.length >= 4) {
-    inkSamples.sort((a, b) => a.lum - b.lum);
-    const coreCount = Math.max(3, Math.floor(inkSamples.length * 0.30));
-    let sumR = 0, sumG = 0, sumB = 0;
-    for (let i = 0; i < coreCount; i++) {
-      sumR += inkSamples[i].r;
-      sumG += inkSamples[i].g;
-      sumB += inkSamples[i].b;
-    }
-    replyTimeInkColor = `rgb(${Math.round(sumR / coreCount)}, ${Math.round(sumG / coreCount)}, ${Math.round(sumB / coreCount)})`;
-  }
-
-  return {
-    replyTop,
-    replyBottom,
-    replyLeft,
-    replyRight,
-    replyBgColor,
-    replyTimeBox,
-    replyTimeInkColor,
-    replyTimeStr,
-    leftNeighborGap
-  };
+  return { analyze };
 }
 
-// Pindai koordinat elemen layout & sampel warna tinta jam pada screenshot utama
-// Analisis dilakukan di resolusi rendah (ANALYSIS_SCALE) lalu koordinat di-scale balik
-function analyzeBaseScreenshot(img) {
-  const fullW = img.width;
-  const fullH = img.height;
+const syncAnalysisEngine = createAnalysisEngine();
+let analysisWorker = null, workerReqId = 0;
+const pendingAnalyses = new Map();
+
+function getAnalysisWorker() {
+  if (analysisWorker) return analysisWorker;
+  if (typeof Worker === 'undefined' || typeof Blob === 'undefined') return null;
+  try {
+    const src = `const engine = (${createAnalysisEngine.toString()})(); self.onmessage = (e) => { const { id, buffer, bw, bh, fullW, fullH, templates } = e.data; self.postMessage({ id, metrics: engine.analyze(new Uint8ClampedArray(buffer), bw, bh, fullW, fullH, templates) }); };`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+    analysisWorker = new Worker(url);
+    URL.revokeObjectURL(url);
+    analysisWorker.onmessage = (e) => { const fn = pendingAnalyses.get(e.data.id); if (fn) { pendingAnalyses.delete(e.data.id); fn(e.data.metrics); } };
+    analysisWorker.onerror = () => { analysisWorker = null; pendingAnalyses.forEach((fn) => fn(null)); pendingAnalyses.clear(); };
+    return analysisWorker;
+  } catch (err) { return null; }
+}
+
+async function analyzeBaseScreenshot(img) {
+  const fullW = img.width, fullH = img.height;
   const aw = Math.max(320, Math.round(fullW * ANALYSIS_SCALE));
   const ah = Math.round(fullH * (aw / fullW));
-  const invScale = fullW / aw;
+  const c = document.createElement('canvas'); c.width = aw; c.height = ah;
+  c.getContext('2d').drawImage(img, 0, 0, aw, ah);
+  const imgData = c.getContext('2d').getImageData(0, 0, aw, ah);
+  c.width = 0; c.height = 0;
 
-  const scanCanvas = document.createElement('canvas');
-  scanCanvas.width = aw;
-  scanCanvas.height = ah;
-  const sCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
-  sCtx.drawImage(img, 0, 0, aw, ah);
-
-  const imgData = sCtx.getImageData(0, 0, aw, ah);
-  const data = imgData.data;
-  const bw = aw;
-  const bh = ah;
-  const scale = bw / 1080; // relative scale for thresholds
-
-  const getPixel = (x, y) => {
-    const idx = (y * bw + x) * 4;
-    return [data[idx], data[idx + 1], data[idx + 2]];
-  };
-
-  // 1. Deteksi batas vertikal & horizontal bubble pesan keluar
-  const minOutgoingRowPixels = Math.floor(bw * 0.25);
-  const scanStartY = Math.floor(bh * 0.10);
-  const scanEndY = Math.floor(bh * 0.92);
-
-  let bubbleTop = -1;
-  let bubbleBottom = -1;
-
-  for (let y = scanStartY; y <= scanEndY; y++) {
-    let rowCount = 0;
-    for (let x = Math.floor(bw * 0.15); x < Math.floor(bw * 0.96); x += 3) {
-      const [r, g, b] = getPixel(x, y);
-      if (isOutgoingBubbleColor(r, g, b)) rowCount += 3;
-    }
-    if (rowCount >= minOutgoingRowPixels) {
-      if (bubbleTop === -1) bubbleTop = y;
-      bubbleBottom = y;
-    }
+  const templates = getDigitTemplates();
+  const worker = getAnalysisWorker();
+  if (worker) {
+    const id = ++workerReqId, buffer = imgData.data.buffer;
+    const res = await new Promise((resolve) => {
+      pendingAnalyses.set(id, resolve);
+      worker.postMessage({ id, buffer, bw: aw, bh: ah, fullW, fullH, templates }, [buffer]);
+    });
+    if (res) return res;
   }
-
-  if (bubbleTop === -1 || bubbleBottom <= bubbleTop + Math.round(60 * scale)) {
-    bubbleTop = Math.round(585 * scale);
-    bubbleBottom = Math.round(1150 * scale);
-  }
-
-  const midY = Math.floor((bubbleTop + bubbleBottom) / 2);
-  let bubbleLeft = Math.round(168 * scale);
-  let bubbleRight = bw - Math.round(38 * scale);
-
-  for (let x = Math.round(60 * scale); x < Math.round(bw * 0.65); x++) {
-    const [r, g, b] = getPixel(x, midY);
-    if (isOutgoingBubbleColor(r, g, b)) {
-      bubbleLeft = x;
-      break;
-    }
-  }
-  for (let x = bw - Math.round(10 * scale); x > Math.round(bw * 0.55); x--) {
-    const [r, g, b] = getPixel(x, midY);
-    if (isOutgoingBubbleColor(r, g, b)) {
-      bubbleRight = x;
-      break;
-    }
-  }
-
-  // 2. Deteksi presisi area 4 digit jam (HH:MM) di sebelah kiri indikator status kirim
-  const timeScanTop = Math.max(bubbleTop + Math.round(10 * scale), bubbleBottom - Math.round(48 * scale));
-  const timeScanBottom = Math.max(timeScanTop + 8, bubbleBottom - Math.round(6 * scale));
-  const timeScanLeft = Math.max(bubbleLeft + Math.round(20 * scale), bubbleRight - Math.round(210 * scale));
-  const timeScanRight = Math.min(bw - 4, bubbleRight - Math.round(8 * scale));
-
-  const blobs = [];
-  let currentBlob = null;
-
-  for (let x = timeScanLeft; x <= timeScanRight; x++) {
-    let inkPixels = 0;
-    let colTop = 99999;
-    let colBot = -1;
-
-    for (let y = timeScanTop; y <= timeScanBottom; y++) {
-      const [r, g, b] = getPixel(x, y);
-      if (!isOutgoingBubbleColor(r, g, b)) {
-        inkPixels++;
-        if (y < colTop) colTop = y;
-        if (y > colBot) colBot = y;
-      }
-    }
-
-    if (inkPixels >= 1) {
-      if (!currentBlob) {
-        currentBlob = { x1: x, x2: x, y1: colTop, y2: colBot };
-      } else {
-        currentBlob.x2 = x;
-        if (colTop < currentBlob.y1) currentBlob.y1 = colTop;
-        if (colBot > currentBlob.y2) currentBlob.y2 = colBot;
-      }
-    } else if (currentBlob) {
-      blobs.push(currentBlob);
-      currentBlob = null;
-    }
-  }
-  if (currentBlob) blobs.push(currentBlob);
-
-  const nonTickBlobs = blobs.filter((b) => {
-    const cx = Math.floor((b.x1 + b.x2) / 2);
-    if (cx >= bubbleRight - Math.round(56 * scale)) return false;
-    if (cx < bubbleRight - Math.round(170 * scale)) return false;
-
-    let coloredInk = 0;
-    let totalInk = 0;
-    for (let y = b.y1; y <= b.y2; y++) {
-      for (let x = b.x1; x <= b.x2; x++) {
-        const [r, g, bVal] = getPixel(x, y);
-        if (!isOutgoingBubbleColor(r, g, bVal)) {
-          totalInk++;
-          if ((g - r) >= 24 || (bVal - r) >= 30) {
-            coloredInk++;
-          }
-        }
-      }
-    }
-    return totalInk > 0 && coloredInk / totalInk < 0.45;
-  });
-
-  const isOutgoingInk = (r, g, b) => !isOutgoingBubbleColor(r, g, b);
-  const outgoingTimeStr = recognizeTimeFromBlobs(data, bw, nonTickBlobs, isOutgoingInk);
-
-  let timeBox;
-  if (nonTickBlobs.length >= 1) {
-    timeBox = {
-      x1: Math.min(...nonTickBlobs.map((b) => b.x1)),
-      x2: Math.max(...nonTickBlobs.map((b) => b.x2)),
-      y1: Math.min(...nonTickBlobs.map((b) => b.y1)),
-      y2: Math.max(...nonTickBlobs.map((b) => b.y2))
-    };
-  } else {
-    timeBox = {
-      x1: bubbleRight - Math.round(156 * scale),
-      x2: bubbleRight - Math.round(76 * scale),
-      y1: bubbleBottom - Math.round(36 * scale),
-      y2: bubbleBottom - Math.round(15 * scale)
-    };
-  }
-
-  // 3. Deteksi area bar input bawah (step lebih besar untuk kecepatan)
-  let footerTopY = bh - Math.round(154 * scale);
-  for (let y = bh - Math.round(18 * scale); y > bh - Math.round(260 * scale); y -= 2) {
-    let whitePillPixels = 0;
-    for (let x = Math.round(110 * scale); x < Math.round(740 * scale); x += 5) {
-      const [r, g, b] = getPixel(x, y);
-      if (r >= 248 && g >= 248 && b >= 248) whitePillPixels += 5;
-    }
-    if (whitePillPixels >= Math.round(500 * scale)) {
-      footerTopY = y - Math.round(14 * scale);
-    }
-  }
-  footerTopY = Math.max(bh - Math.round(230 * scale), Math.min(bh - Math.round(110 * scale), footerTopY));
-
-  // 4. Deteksi bubble putih balasan (reply area) di bawah bubble pesan keluar
-  const replyBubble = detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY, timeBox);
-
-  // Scale semua koordinat kembali ke resolusi penuh
-  const S = invScale;
-  const sc = (v) => Math.round(v * S);
-
-  const metrics = {
-    bw: fullW,
-    bh: fullH,
-    scale: fullW / 1080,
-    bubbleTop: sc(bubbleTop),
-    bubbleBottom: sc(bubbleBottom),
-    bubbleLeft: sc(bubbleLeft),
-    bubbleRight: sc(bubbleRight),
-    timeBox: {
-      x1: sc(timeBox.x1),
-      x2: sc(timeBox.x2),
-      y1: sc(timeBox.y1),
-      y2: sc(timeBox.y2)
-    },
-    outgoingTimeStr,
-    footerTopY: sc(footerTopY),
-    replyBubble: null
-  };
-
-  if (replyBubble) {
-    metrics.replyBubble = {
-      replyTop: sc(replyBubble.replyTop),
-      replyBottom: sc(replyBubble.replyBottom),
-      replyLeft: sc(replyBubble.replyLeft),
-      replyRight: sc(replyBubble.replyRight),
-      replyBgColor: replyBubble.replyBgColor,
-      replyTimeBox: {
-        x1: sc(replyBubble.replyTimeBox.x1),
-        x2: sc(replyBubble.replyTimeBox.x2),
-        y1: sc(replyBubble.replyTimeBox.y1),
-        y2: sc(replyBubble.replyTimeBox.y2)
-      },
-      replyTimeInkColor: replyBubble.replyTimeInkColor,
-      replyTimeStr: replyBubble.replyTimeStr,
-      leftNeighborGap: Math.round((replyBubble.leftNeighborGap || 12) * S)
-    };
-  }
-
-  return metrics;
+  return syncAnalysisEngine.analyze(imgData.data, aw, ah, fullW, fullH, templates);
 }
 
 function updateOffsetBadge() {
@@ -1076,28 +747,26 @@ function setAnalyzing(active) {
 }
 
 async function handleUpload(event, type) {
-  const file = event.target.files[0];
+  const inputEl = event.target;
+  const file = inputEl.files && inputEl.files[0];
   if (!file) return;
 
   try {
     if (type === 'base') setAnalyzing(true);
-
-    // Yield to UI so spinner can paint
-    await new Promise((r) => setTimeout(r, 30));
-
-    const img = await compressImage(file, 1080, 0.95);
+    const img = await compressImage(file, 1080);
     if (type === 'base') {
+      releaseImageResource(state.baseImg);
       state.baseImg = img;
-      // Heavy analysis (now low-res)
-      state.baseMetrics = analyzeBaseScreenshot(img);
+      state.baseMetrics = await analyzeBaseScreenshot(img);
+      state.headerBgColor = state.baseMetrics.isDarkMode ? '#1f2c34' : '#ffffff';
 
-      // Hitung jeda otomatis 10-30 menit berdasarkan jam di area balasan
       const baseTime = getBaseTimestamp(state.baseMetrics);
       const shifted = computeShiftedReplyTime(baseTime);
       state.replyOffsetMin = shifted.offsetMin;
       state.adjustedReplyTime = shifted.replyTime;
       updateOffsetBadge();
     } else {
+      releaseImageResource(state.headerImg);
       state.headerImg = img;
     }
     checkReady();
@@ -1105,6 +774,7 @@ async function handleUpload(event, type) {
     console.error('Gagal memproses gambar:', err);
     showToast('Gagal memproses gambar. Coba file lain.', true);
   } finally {
+    inputEl.value = '';
     if (type === 'base') setAnalyzing(false);
   }
 }
@@ -1126,10 +796,6 @@ function checkReady() {
 function renderCanvas() {
   if (!state.baseImg) return;
 
-  // Metrics should already exist from handleUpload; avoid re-analyzing
-  if (!state.baseMetrics) {
-    state.baseMetrics = analyzeBaseScreenshot(state.baseImg);
-  }
 
   const bw = state.baseImg.width;
   const bh = state.baseImg.height;
@@ -1193,7 +859,14 @@ function renderCanvas() {
     ctx.restore();
   }
 
-  ui.finalImageSingle.src = ui.canvasSingle.toDataURL('image/jpeg', 0.92);
+  const currentSeq = ++renderSeq;
+  ui.canvasSingle.toBlob((blob) => {
+    if (!blob || currentSeq !== renderSeq || !state.baseImg) return;
+    const nextUrl = URL.createObjectURL(blob);
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = nextUrl;
+    ui.finalImageSingle.src = nextUrl;
+  }, 'image/jpeg', 0.92);
 }
 
 function showToast(customMessage = null, isWarning = false) {
@@ -1217,6 +890,13 @@ function showToast(customMessage = null, isWarning = false) {
 function resetApp() {
   ui.uploadBase.value = '';
   ui.uploadHeader.value = '';
+
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = null;
+  }
+  releaseImageResource(state.baseImg);
+  releaseImageResource(state.headerImg);
 
   state.baseImg = null;
   state.baseMetrics = null;

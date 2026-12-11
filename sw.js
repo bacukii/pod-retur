@@ -1,11 +1,12 @@
-const CACHE_NAME = 'pod-retur-v43';
-const NETWORK_TIMEOUT_MS = 4000;
-const PRECACHE_ASSETS = [
+const CACHE_NAME = 'pod-retur-v44';
+const CORE_ASSETS = [
   './',
   './index.html',
   './app.js',
   './style.css',
-  './manifest.json',
+  './manifest.json'
+];
+const OPTIONAL_ASSETS = [
   './icon.svg?v=2',
   './icon-192.png?v=2',
   './icon-512.png?v=2',
@@ -15,13 +16,18 @@ const PRECACHE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) =>
-        Promise.all(
-          PRECACHE_ASSETS.map((assetUrl) =>
+      .then(async (cache) => {
+        await Promise.all(
+          CORE_ASSETS.map((assetUrl) =>
             cache.add(new Request(assetUrl, { cache: 'no-store' }))
           )
-        )
-      )
+        );
+        await Promise.allSettled(
+          OPTIONAL_ASSETS.map((assetUrl) =>
+            cache.add(new Request(assetUrl, { cache: 'no-store' }))
+          )
+        );
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -46,22 +52,14 @@ self.addEventListener('message', (event) => {
   }
 });
 
-async function fetchOnlineFirst(request) {
-  const url = new URL(request.url);
-  const isSameOrigin = url.origin === self.location.origin;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+async function fetchCacheFirst(request) {
+  const cachedResponse = await caches.match(request, { ignoreSearch: true });
+  if (cachedResponse) {
+    return cachedResponse;
+  }
 
   try {
-    const networkRequest = isSameOrigin
-      ? new Request(request.url, { cache: 'no-store' })
-      : request;
-
-    const networkResponse = await fetch(networkRequest, {
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
-
+    const networkResponse = await fetch(request);
     if (
       networkResponse &&
       networkResponse.status === 200 &&
@@ -72,21 +70,12 @@ async function fetchOnlineFirst(request) {
         cache.put(request, responseClone);
       });
     }
-
     return networkResponse;
   } catch (err) {
-    clearTimeout(timeoutId);
-
-    const cachedResponse = await caches.match(request, { ignoreSearch: true });
-    if (cachedResponse) {
-      return cachedResponse;
-    }
-
     if (request.mode === 'navigate') {
       const fallbackPage = await caches.match('./index.html');
       if (fallbackPage) return fallbackPage;
     }
-
     throw err;
   }
 }
@@ -95,8 +84,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  if (url.protocol !== 'http:' && url.protocol !== 'https:'\) return;
 
-  event.respondWith(fetchOnlineFirst(event.request));
+  event.respondWith(fetchCacheFirst(event.request));
 });
-
