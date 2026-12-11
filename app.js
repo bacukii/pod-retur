@@ -556,16 +556,18 @@ function createAnalysisEngine() {
     }
     if (cur) rBlobs.push(cur);
 
-    const zoneL = replyRight - Math.round(outW + 32 * scale);
+    const zoneL = replyRight - Math.round(outW * 1.45 + 36 * scale);
     const baseBlobs = rBlobs.filter((b) => b.x2 >= zoneL && (b.y2 - b.y1) >= Math.max(4, Math.round(outH * 0.45)) && (b.y2 - b.y1) <= Math.round(outH * 1.50));
     let replyTimeBox, replyTimeStr = null, leftNeighborGap = Math.round(16 * scale);
 
     if (baseBlobs.length >= 1) {
       const sel = [baseBlobs[baseBlobs.length - 1]];
       const maxR = sel[0].x2, refB = sel[0].y2;
+      const maxGap = Math.max(6, Math.round(16 * scale));
+      const maxSpanW = Math.max(Math.round(72 * scale), Math.round(outW * 1.55));
       for (let i = baseBlobs.length - 2; i >= 0; i--) {
         const cand = baseBlobs[i], gap = sel[0].x1 - cand.x2;
-        if (sel.length < 5 && gap <= Math.max(4, Math.round(11 * scale)) && (maxR - cand.x1) <= Math.max(Math.round(56 * scale), Math.round(outW * 1.25)) && (cand.y2 - cand.y1 + 1) <= Math.round(outH * 1.30) && Math.abs(cand.y2 - refB) <= Math.max(3, Math.round(4 * scale))) {
+        if (sel.length < 7 && gap <= maxGap && (maxR - cand.x1) <= maxSpanW && (cand.y2 - cand.y1 + 1) <= Math.round(outH * 1.35) && Math.abs(cand.y2 - refB) <= Math.max(4, Math.round(5 * scale))) {
           sel.unshift(cand);
         } else { leftNeighborGap = Math.max(2, gap); break; }
       }
@@ -573,7 +575,11 @@ function createAnalysisEngine() {
         if (rBlobs[i].x2 < sel[0].x1 - 2) { leftNeighborGap = Math.max(2, sel[0].x1 - rBlobs[i].x2); break; }
       }
       replyTimeStr = recognizeTimeFromBlobs(data, bw, sel, isReplyInkPixel, templates, isDark);
-      replyTimeBox = { x1: Math.min(...sel.map((b) => b.x1)), x2: Math.max(...sel.map((b) => b.x2)), y1: Math.min(...sel.map((b) => b.y1)), y2: Math.max(...sel.map((b) => b.y2)) };
+      const detX1 = Math.min(...sel.map((b) => b.x1));
+      const detX2 = Math.max(...sel.map((b) => b.x2));
+      const safeFullX1 = Math.max(replyLeft + Math.round(10 * scale), detX2 - Math.round(outW * 1.05));
+      const finalX1 = (detX2 - detX1 < outW * 0.72 && leftNeighborGap >= Math.round(8 * scale)) ? Math.min(detX1, safeFullX1) : detX1;
+      replyTimeBox = { x1: finalX1, x2: detX2, y1: Math.min(...sel.map((b) => b.y1)), y2: Math.max(...sel.map((b) => b.y2)) };
     } else {
       const rPad = Math.max(4, Math.round(14 * scale));
       const bPad = outgoingTimeBox ? Math.max(Math.round(8 * scale), Math.min(Math.round(24 * scale), bubbleBottom - outgoingTimeBox.y2)) : Math.round(14 * scale);
@@ -837,9 +843,17 @@ function renderCanvas() {
     const targetDigitH = outgoingDigitH;
     const fontSize = Math.max(8, Math.round(targetDigitH * 1.40));
 
-    const padTop = Math.max(2, Math.round(targetDigitH * 0.35));
-    const padBottom = Math.max(2, Math.round(3 * scale));
-    const coverX = replyTimeBox.x1 - safeLeftPad;
+    ctx.save();
+    ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
+    const measuredW = Math.ceil(ctx.measureText(state.adjustedReplyTime).width);
+    const outBoxW = timeBox ? Math.max(0, timeBox.x2 - timeBox.x1) : 0;
+    const targetCoverW = Math.max(replyTimeBox.x2 - replyTimeBox.x1, measuredW, Math.round(outBoxW * 0.95));
+
+    const padTop = Math.max(2, Math.round(targetDigitH * 0.38));
+    const padBottom = Math.max(2, Math.round(4 * scale));
+    const minBubbleInnerX = replyBubble.replyLeft + Math.max(6, Math.round(10 * scale));
+    const desiredLeftX = Math.min(replyTimeBox.x1 - safeLeftPad, replyTimeBox.x2 - targetCoverW - Math.max(2, Math.round(3 * scale)));
+    const coverX = Math.max(minBubbleInnerX, desiredLeftX);
     const coverRight = Math.max(replyTimeBox.x2 + Math.max(2, Math.round(3 * scale)), innerRightWall);
     const coverY = Math.max(replyTop + Math.max(2, Math.round(3 * scale)), replyTimeBox.y1 - padTop);
     const maxCoverBottom = replyBottom - Math.max(1, Math.round(2 * scale));
@@ -847,11 +861,9 @@ function renderCanvas() {
     const coverW = Math.max(8, coverRight - coverX);
     const coverH = Math.max(6, coverBottom - coverY);
 
-    ctx.save();
     ctx.fillStyle = replyBgColor;
     ctx.fillRect(coverX, coverY, coverW, coverH);
 
-    ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
     ctx.fillStyle = replyTimeInkColor;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
