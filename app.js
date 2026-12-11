@@ -8,8 +8,22 @@ const state = {
   sourceY: 0,
   targetY: 0,
   clearHeaderBg: true,
-  headerBgColor: '#ffffff'
+  headerBgColor: '#ffffff',
+  analyzing: false
 };
+
+// Low-res analysis (0.55–0.65 = balance speed vs accuracy on mobile)
+const ANALYSIS_SCALE = 0.58;
+
+// Debounce renderCanvas so slider drags stay smooth
+let renderTimer = null;
+function scheduleRender() {
+  if (renderTimer) clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => {
+    renderCanvas();
+    renderTimer = null;
+  }, 90);
+}
 
 const icons = {
   check: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>',
@@ -90,7 +104,7 @@ function setupControl(inputId, sliderId, decId, incId, stateKey) {
       console.warn('Gagal menyimpan preferensi lokal:', err);
     }
 
-    renderCanvas();
+    scheduleRender();
   };
 
   input.addEventListener('input', (e) => updateVal(e.target.value));
@@ -148,7 +162,7 @@ function init() {
     state.replyOffsetMin = shifted.offsetMin;
     state.adjustedReplyTime = shifted.replyTime;
     updateOffsetBadge();
-    renderCanvas();
+    scheduleRender();
     showToast(`${icons.check} Jeda diubah: +${shifted.offsetMin} mnt (${shifted.replyTime})`);
   });
 
@@ -825,19 +839,25 @@ function detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY
 }
 
 // Pindai koordinat elemen layout & sampel warna tinta jam pada screenshot utama
+// Analisis dilakukan di resolusi rendah (ANALYSIS_SCALE) lalu koordinat di-scale balik
 function analyzeBaseScreenshot(img) {
-  const bw = img.width;
-  const bh = img.height;
-  const scale = bw / 1080;
+  const fullW = img.width;
+  const fullH = img.height;
+  const aw = Math.max(320, Math.round(fullW * ANALYSIS_SCALE));
+  const ah = Math.round(fullH * (aw / fullW));
+  const invScale = fullW / aw;
 
   const scanCanvas = document.createElement('canvas');
-  scanCanvas.width = bw;
-  scanCanvas.height = bh;
+  scanCanvas.width = aw;
+  scanCanvas.height = ah;
   const sCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
-  sCtx.drawImage(img, 0, 0, bw, bh);
+  sCtx.drawImage(img, 0, 0, aw, ah);
 
-  const imgData = sCtx.getImageData(0, 0, bw, bh);
+  const imgData = sCtx.getImageData(0, 0, aw, ah);
   const data = imgData.data;
+  const bw = aw;
+  const bh = ah;
+  const scale = bw / 1080; // relative scale for thresholds
 
   const getPixel = (x, y) => {
     const idx = (y * bw + x) * 4;
@@ -854,9 +874,9 @@ function analyzeBaseScreenshot(img) {
 
   for (let y = scanStartY; y <= scanEndY; y++) {
     let rowCount = 0;
-    for (let x = Math.floor(bw * 0.15); x < Math.floor(bw * 0.96); x += 2) {
+    for (let x = Math.floor(bw * 0.15); x < Math.floor(bw * 0.96); x += 3) {
       const [r, g, b] = getPixel(x, y);
-      if (isOutgoingBubbleColor(r, g, b)) rowCount += 2;
+      if (isOutgoingBubbleColor(r, g, b)) rowCount += 3;
     }
     if (rowCount >= minOutgoingRowPixels) {
       if (bubbleTop === -1) bubbleTop = y;
@@ -967,13 +987,13 @@ function analyzeBaseScreenshot(img) {
     };
   }
 
-  // 3. Deteksi area bar input bawah
+  // 3. Deteksi area bar input bawah (step lebih besar untuk kecepatan)
   let footerTopY = bh - Math.round(154 * scale);
-  for (let y = bh - Math.round(18 * scale); y > bh - Math.round(260 * scale); y--) {
+  for (let y = bh - Math.round(18 * scale); y > bh - Math.round(260 * scale); y -= 2) {
     let whitePillPixels = 0;
-    for (let x = Math.round(110 * scale); x < Math.round(740 * scale); x += 4) {
+    for (let x = Math.round(110 * scale); x < Math.round(740 * scale); x += 5) {
       const [r, g, b] = getPixel(x, y);
-      if (r >= 248 && g >= 248 && b >= 248) whitePillPixels += 4;
+      if (r >= 248 && g >= 248 && b >= 248) whitePillPixels += 5;
     }
     if (whitePillPixels >= Math.round(500 * scale)) {
       footerTopY = y - Math.round(14 * scale);
@@ -984,19 +1004,49 @@ function analyzeBaseScreenshot(img) {
   // 4. Deteksi bubble putih balasan (reply area) di bawah bubble pesan keluar
   const replyBubble = detectIncomingReplyBubble(data, bw, bh, scale, bubbleBottom, footerTopY, timeBox);
 
-  return {
-    bw,
-    bh,
-    scale,
-    bubbleTop,
-    bubbleBottom,
-    bubbleLeft,
-    bubbleRight,
-    timeBox,
+  // Scale semua koordinat kembali ke resolusi penuh
+  const S = invScale;
+  const sc = (v) => Math.round(v * S);
+
+  const metrics = {
+    bw: fullW,
+    bh: fullH,
+    scale: fullW / 1080,
+    bubbleTop: sc(bubbleTop),
+    bubbleBottom: sc(bubbleBottom),
+    bubbleLeft: sc(bubbleLeft),
+    bubbleRight: sc(bubbleRight),
+    timeBox: {
+      x1: sc(timeBox.x1),
+      x2: sc(timeBox.x2),
+      y1: sc(timeBox.y1),
+      y2: sc(timeBox.y2)
+    },
     outgoingTimeStr,
-    replyBubble,
-    footerTopY
+    footerTopY: sc(footerTopY),
+    replyBubble: null
   };
+
+  if (replyBubble) {
+    metrics.replyBubble = {
+      replyTop: sc(replyBubble.replyTop),
+      replyBottom: sc(replyBubble.replyBottom),
+      replyLeft: sc(replyBubble.replyLeft),
+      replyRight: sc(replyBubble.replyRight),
+      replyBgColor: replyBubble.replyBgColor,
+      replyTimeBox: {
+        x1: sc(replyBubble.replyTimeBox.x1),
+        x2: sc(replyBubble.replyTimeBox.x2),
+        y1: sc(replyBubble.replyTimeBox.y1),
+        y2: sc(replyBubble.replyTimeBox.y2)
+      },
+      replyTimeInkColor: replyBubble.replyTimeInkColor,
+      replyTimeStr: replyBubble.replyTimeStr,
+      leftNeighborGap: Math.round((replyBubble.leftNeighborGap || 12) * S)
+    };
+  }
+
+  return metrics;
 }
 
 function updateOffsetBadge() {
@@ -1011,14 +1061,34 @@ function updateOffsetBadge() {
   ui.btnRerollTime.classList.remove('hidden');
 }
 
+function setAnalyzing(active) {
+  state.analyzing = active;
+  const el = document.getElementById('analyzingOverlay');
+  if (el) {
+    if (active) {
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    } else {
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+  }
+}
+
 async function handleUpload(event, type) {
   const file = event.target.files[0];
   if (!file) return;
 
   try {
+    if (type === 'base') setAnalyzing(true);
+
+    // Yield to UI so spinner can paint
+    await new Promise((r) => setTimeout(r, 30));
+
     const img = await compressImage(file, 1080, 0.95);
     if (type === 'base') {
       state.baseImg = img;
+      // Heavy analysis (now low-res)
       state.baseMetrics = analyzeBaseScreenshot(img);
 
       // Hitung jeda otomatis 10-30 menit berdasarkan jam di area balasan
@@ -1034,6 +1104,8 @@ async function handleUpload(event, type) {
   } catch (err) {
     console.error('Gagal memproses gambar:', err);
     showToast('Gagal memproses gambar. Coba file lain.', true);
+  } finally {
+    if (type === 'base') setAnalyzing(false);
   }
 }
 
@@ -1047,13 +1119,14 @@ function checkReady() {
   ui.exportSection.classList.remove('hidden');
   ui.exportSection.classList.add('flex', 'flex-col');
   updateOffsetBadge();
-  renderCanvas();
+  scheduleRender();
 }
 
 // Render komposisi header kontak + penyesuaian waktu balasan
 function renderCanvas() {
   if (!state.baseImg) return;
 
+  // Metrics should already exist from handleUpload; avoid re-analyzing
   if (!state.baseMetrics) {
     state.baseMetrics = analyzeBaseScreenshot(state.baseImg);
   }
