@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v47';
+const CACHE_NAME = 'pod-retur-v48';
 const CORE_ASSETS = [
   './',
   './index.html',
