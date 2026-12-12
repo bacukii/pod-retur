@@ -2,7 +2,9 @@ const state = {
   baseImg: null,
   baseMetrics: null,
   headerImg: null,
-  replyOffsetMin: 15,
+  sendBackMin: 12,
+  replyBackMin: 4,
+  adjustedOutgoingTime: null,
   adjustedReplyTime: null,
   height: 272,
   sourceY: 0,
@@ -46,19 +48,22 @@ let digitTemplatesCache = null;
 let swRegistration = null;
 let waitingWorker = null;
 
-// Ambil jam referensi utama (prioritas jam pada bubble balasan, lalu bubble pesan keluar)
-function getBaseTimestamp(metrics) {
+// Ambil jam acuan utama (prioritas jam pada bubble pesan keluar, lalu bubble balasan)
+function getReferenceTimestamp(metrics) {
   if (!metrics) return null;
+  if (metrics.outgoingTimeStr) {
+    return metrics.outgoingTimeStr;
+  }
   if (metrics.replyBubble && metrics.replyBubble.replyTimeStr) {
     return metrics.replyBubble.replyTimeStr;
   }
-  return metrics.outgoingTimeStr || null;
+  return null;
 }
 
-// Hitung jam balasan dengan selisih acak +10 sampai +30 menit
-function computeShiftedReplyTime(baseTimeStr) {
-  let hh = 8;
-  let mm = 15;
+// Hitung jam send dan reply mundur dari jam acuan: send < reply <= acuan
+function computeBackwardChatTimes(baseTimeStr) {
+  let hh = 17;
+  let mm = 44;
   const match = /^(\d{1,2}):(\d{2})$/.exec((baseTimeStr || '').trim());
   if (match) {
     hh = Math.min(23, Math.max(0, parseInt(match[1], 10)));
@@ -69,16 +74,21 @@ function computeShiftedReplyTime(baseTimeStr) {
     mm = now.getMinutes();
   }
 
-  const offsetMin = Math.floor(Math.random() * 21) + 10; // 10 - 30 menit
-  const totalMin = (hh * 60 + mm + offsetMin) % 1440;
-  const newH = Math.floor(totalMin / 60);
-  const newM = totalMin % 60;
-  const formatted = `${String(newH).padStart(2, '0')}:${String(newM).padStart(2, '0')}`;
+  const refTotal = hh * 60 + mm;
+  const sendBackMin = Math.floor(Math.random() * 19) + 7; // mundur 7 - 25 menit dari acuan
+  const maxReplyBack = Math.max(1, sendBackMin - 2);
+  const replyBackMin = Math.floor(Math.random() * maxReplyBack) + 1; // lebih dekat ke acuan daripada send
+
+  const sendTotal = (refTotal - sendBackMin + 1440) % 1440;
+  const replyTotal = (refTotal - replyBackMin + 1440) % 1440;
+  const fmt = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
   return {
-    baseFormatted: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
-    offsetMin,
-    replyTime: formatted
+    baseFormatted: fmt(refTotal),
+    sendBackMin,
+    replyBackMin,
+    outgoingTime: fmt(sendTotal),
+    replyTime: fmt(replyTotal)
   };
 }
 
@@ -178,13 +188,15 @@ function init() {
   // Tombol acak ulang menit balasan
   ui.btnRerollTime.addEventListener('click', () => {
     if (!state.baseMetrics) return;
-    const baseTime = getBaseTimestamp(state.baseMetrics);
-    const shifted = computeShiftedReplyTime(baseTime);
-    state.replyOffsetMin = shifted.offsetMin;
+    const baseTime = getReferenceTimestamp(state.baseMetrics);
+    const shifted = computeBackwardChatTimes(baseTime);
+    state.sendBackMin = shifted.sendBackMin;
+    state.replyBackMin = shifted.replyBackMin;
+    state.adjustedOutgoingTime = shifted.outgoingTime;
     state.adjustedReplyTime = shifted.replyTime;
     updateOffsetBadge();
     scheduleRender();
-    showToast(`${icons.check} Jeda diubah: +${shifted.offsetMin} mnt (${shifted.replyTime})`);
+    showToast(`${icons.check} Kirim ${shifted.outgoingTime} (-${shifted.sendBackMin}m) · Balas ${shifted.replyTime} (-${shifted.replyBackMin}m)`);
   });
 
   // Upload listeners
@@ -752,13 +764,15 @@ async function analyzeBaseScreenshot(img) {
 }
 
 function updateOffsetBadge() {
-  if (!state.baseMetrics || !state.baseMetrics.replyBubble || !state.adjustedReplyTime) {
+  if (!state.baseMetrics || (!state.adjustedOutgoingTime && !state.adjustedReplyTime)) {
     ui.replyOffsetBadge.classList.add('hidden');
     ui.btnRerollTime.classList.add('hidden');
     return;
   }
 
-  ui.replyOffsetBadge.textContent = `+${state.replyOffsetMin} mnt → ${state.adjustedReplyTime}`;
+  const outPart = state.adjustedOutgoingTime ? `Kirim ${state.adjustedOutgoingTime} (-${state.sendBackMin}m)` : '';
+  const repPart = (state.baseMetrics.replyBubble && state.adjustedReplyTime) ? `Balas ${state.adjustedReplyTime} (-${state.replyBackMin}m)` : '';
+  ui.replyOffsetBadge.textContent = [outPart, repPart].filter(Boolean).join(' · ');
   ui.replyOffsetBadge.classList.remove('hidden');
   ui.btnRerollTime.classList.remove('hidden');
 }
@@ -791,9 +805,11 @@ async function handleUpload(event, type) {
       state.baseMetrics = await analyzeBaseScreenshot(img);
       state.headerBgColor = state.baseMetrics.isDarkMode ? '#1f2c34' : '#ffffff';
 
-      const baseTime = getBaseTimestamp(state.baseMetrics);
-      const shifted = computeShiftedReplyTime(baseTime);
-      state.replyOffsetMin = shifted.offsetMin;
+      const baseTime = getReferenceTimestamp(state.baseMetrics);
+      const shifted = computeBackwardChatTimes(baseTime);
+      state.sendBackMin = shifted.sendBackMin;
+      state.replyBackMin = shifted.replyBackMin;
+      state.adjustedOutgoingTime = shifted.outgoingTime;
       state.adjustedReplyTime = shifted.replyTime;
       updateOffsetBadge();
     } else {
@@ -852,6 +868,39 @@ function renderCanvas() {
       0, state.sourceY, state.headerImg.width, sourceH,
       0, state.targetY, bw, cropH
     );
+  }
+
+  // Perbarui jam pada bubble pesan keluar (send) jika terdeteksi
+  if (state.baseMetrics && state.baseMetrics.timeBox && state.adjustedOutgoingTime) {
+    const { scale, isDarkMode, bubbleBottom, bubbleRight, timeBox } = state.baseMetrics;
+    const outBgColor = isDarkMode ? 'rgb(0, 92, 75)' : 'rgb(217, 253, 211)';
+    const outInkColor = isDarkMode ? 'rgb(167, 182, 178)' : 'rgb(102, 119, 129)';
+    const digitH = Math.max(6, timeBox.y2 - timeBox.y1);
+    const fontSize = Math.max(8, Math.round(digitH * 1.40));
+    const tickSafeGap = Math.max(4, Math.round(6 * scale));
+    const rightAnchorX = Math.min(bubbleRight - tickSafeGap, timeBox.x2);
+
+    ctx.save();
+    ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
+    const measuredW = Math.ceil(ctx.measureText(state.adjustedOutgoingTime).width);
+    const boxW = Math.max(8, rightAnchorX - timeBox.x1);
+    const coverW = Math.max(boxW, measuredW) + Math.max(8, Math.round(12 * scale));
+    const coverRight = Math.min(bubbleRight - Math.max(2, Math.round(3 * scale)), rightAnchorX + Math.max(2, Math.round(3 * scale)));
+    const coverX = Math.max(0, coverRight - coverW);
+    const padTop = Math.max(3, Math.round(digitH * 0.42));
+    const padBot = Math.max(3, Math.round(5 * scale));
+    const coverY = Math.max(0, timeBox.y1 - padTop);
+    const maxBottom = Math.min(bh, bubbleBottom - Math.max(1, Math.round(2 * scale)));
+    const coverH = Math.max(8, Math.min(maxBottom - coverY, (timeBox.y2 - timeBox.y1) + padTop + padBot));
+
+    ctx.fillStyle = outBgColor;
+    ctx.fillRect(coverX, coverY, Math.max(8, coverRight - coverX), coverH);
+
+    ctx.fillStyle = outInkColor;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(state.adjustedOutgoingTime, Math.round(rightAnchorX), Math.round(timeBox.y2));
+    ctx.restore();
   }
 
   // Perbarui jam di bubble balasan jika terdeteksi
@@ -938,6 +987,7 @@ function resetApp() {
   state.baseImg = null;
   state.baseMetrics = null;
   state.headerImg = null;
+  state.adjustedOutgoingTime = null;
   state.adjustedReplyTime = null;
 
   ui.replyOffsetBadge.classList.add('hidden');
