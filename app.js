@@ -679,13 +679,13 @@ function createAnalysisEngine() {
 
     const nonTick = blobs.filter((b) => {
       const cx = Math.floor((b.x1 + b.x2) / 2);
-      if (cx >= bubbleRight - Math.round(38 * scale) || cx < bubbleRight - Math.round(215 * scale)) return false;
+      if (cx >= bubbleRight - Math.round(46 * scale) || cx < bubbleRight - Math.round(215 * scale)) return false;
       let col = 0, tot = 0;
       for (let y = b.y1; y <= b.y2; y++) for (let x = b.x1; x <= b.x2; x++) {
         const [r, g, bv] = getPixel(x, y);
-        if (!isOutgoingBubbleColor(r, g, bv, isDark)) { tot++; if ((g - r) >= 24 || (bv - r) >= 30) col++; }
+        if (!isOutgoingBubbleColor(r, g, bv, isDark)) { tot++; if ((bv - r) >= 48 && bv >= g) col++; }
       }
-      return tot > 0 && col / tot < 0.45;
+      return tot > 0 && col / tot < 0.40;
     });
 
     const outgoingTimeStr = recognizeTimeFromBlobs(data, bw, nonTick, (r, g, b, d) => !isOutgoingBubbleColor(r, g, b, d), templates, isDark);
@@ -872,14 +872,14 @@ function renderCanvas() {
 
   // Perbarui jam pada bubble pesan keluar (send) jika terdeteksi
   if (state.baseMetrics && state.baseMetrics.timeBox && state.adjustedOutgoingTime) {
-    const { scale, isDarkMode, bubbleBottom, bubbleRight, timeBox } = state.baseMetrics;
-    const outBgColor = isDarkMode ? 'rgb(0, 92, 75)' : 'rgb(217, 253, 211)';
+    const { scale, isDarkMode, bubbleLeft, bubbleBottom, bubbleRight, timeBox } = state.baseMetrics;
+    let outBgColor = isDarkMode ? 'rgb(0, 92, 75)' : 'rgb(217, 253, 211)';
     const outInkColor = isDarkMode ? 'rgb(167, 182, 178)' : 'rgb(102, 119, 129)';
     const digitH = Math.max(6, timeBox.y2 - timeBox.y1);
     const fontSize = Math.max(8, Math.round(digitH * 1.35));
 
-    // Pindai batas kiri ikon centang pada piksel kanvas agar area hapus pas di semua HP
-    const scanX0 = Math.max(0, Math.floor(timeBox.x2 - 4 * scale));
+    // Pindai batas kiri ikon centang biru pada piksel kanvas agar area hapus pas di semua HP
+    const scanX0 = Math.max(0, Math.floor(timeBox.x1 + 24 * scale));
     const scanX1 = Math.min(bw - 1, Math.floor(bubbleRight - 6 * scale));
     const scanY0 = Math.max(0, Math.floor(timeBox.y1 - 2 * scale));
     const scanY1 = Math.min(bh - 1, Math.ceil(timeBox.y2 + 2 * scale));
@@ -888,24 +888,15 @@ function renderCanvas() {
       const scanW = scanX1 - scanX0 + 1;
       const scanH = scanY1 - scanY0 + 1;
       const px = ctx.getImageData(scanX0, scanY0, scanW, scanH).data;
-      let seenDigit = false, emptyCols = 0;
-      for (let dx = 0; dx < scanW; dx++) {
-        let hasInk = false, hasTickTint = false;
+      for (let dx = 0; dx < scanW && tickStartX === null; dx++) {
         for (let dy = 0; dy < scanH; dy++) {
           const idx = (dy * scanW + dx) * 4;
           const r = px[idx], g = px[idx + 1], b = px[idx + 2];
-          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-          if (isDarkMode ? lum > 85 : lum < 222) {
-            hasInk = true;
-            if ((g - r) >= 22 || (b - r) >= 26) hasTickTint = true;
+          if ((b - r) >= 48 && b >= g) {
+            tickStartX = scanX0 + dx;
+            break;
           }
         }
-        if (hasTickTint || (seenDigit && emptyCols >= Math.max(4, Math.round(5 * scale)) && hasInk)) {
-          tickStartX = scanX0 + dx;
-          break;
-        }
-        if (hasInk) { seenDigit = true; emptyCols = 0; }
-        else if (seenDigit) { emptyCols++; }
       }
     }
 
@@ -913,11 +904,17 @@ function renderCanvas() {
     ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
     const measuredW = Math.ceil(ctx.measureText(state.adjustedOutgoingTime).width);
     const origBoxW = Math.max(10, timeBox.x2 - timeBox.x1);
-    const neededSpanW = Math.max(origBoxW, measuredW) + Math.max(10, Math.round(14 * scale));
+    const neededSpanW = Math.max(origBoxW, measuredW) + Math.max(12, Math.round(18 * scale));
     const coverRight = tickStartX !== null
       ? Math.max(timeBox.x2 + Math.max(2, Math.round(3 * scale)), tickStartX - Math.max(2, Math.round(3 * scale)))
-      : Math.min(bubbleRight - Math.max(10, Math.round(24 * scale)), Math.max(timeBox.x2 + Math.max(6, Math.round(10 * scale)), bubbleRight - Math.round(48 * scale)));
-    const coverX = Math.max(0, Math.min(timeBox.x1 - Math.max(6, Math.round(10 * scale)), coverRight - neededSpanW));
+      : Math.min(bubbleRight - Math.max(12, Math.round(24 * scale)), Math.max(timeBox.x2 + Math.max(6, Math.round(10 * scale)), bubbleRight - Math.round(50 * scale)));
+    const minBubbleX = (bubbleLeft || 0) + Math.round(12 * scale);
+    const coverX = Math.max(minBubbleX, Math.min(timeBox.x1 - Math.max(6, Math.round(10 * scale)), coverRight - neededSpanW));
+    const sampleX = Math.max(0, Math.min(bw - 1, Math.round(coverRight - Math.max(10, 18 * scale))));
+    const sampleY = Math.max(0, Math.min(bh - 1, Math.round(timeBox.y1 - Math.max(6, 10 * scale))));
+    const bgPx = ctx.getImageData(sampleX, sampleY, 1, 1).data;
+    if (!isDarkMode && bgPx[1] >= 220 && bgPx[0] >= 180 && (bgPx[1] - bgPx[0]) >= 14) outBgColor = `rgb(${bgPx[0]}, ${bgPx[1]}, ${bgPx[2]})`;
+    else if (isDarkMode && bgPx[1] >= 58 && bgPx[1] <= 145 && (bgPx[1] - bgPx[0]) >= 20) outBgColor = `rgb(${bgPx[0]}, ${bgPx[1]}, ${bgPx[2]})`;
     const padTop = Math.max(5, Math.round(digitH * 0.45));
     const padBot = Math.max(4, Math.round(6 * scale));
     const coverY = Math.max(0, timeBox.y1 - padTop);
