@@ -877,21 +877,23 @@ function renderCanvas() {
     const outInkColor = isDarkMode ? 'rgb(167, 182, 178)' : 'rgb(102, 119, 129)';
     const digitH = Math.max(6, timeBox.y2 - timeBox.y1);
     const fontSize = Math.max(8, Math.round(digitH * 1.40));
-    const tickSafeGap = Math.max(4, Math.round(6 * scale));
-    const rightAnchorX = Math.min(bubbleRight - tickSafeGap, timeBox.x2);
+    const tickSafeGap = Math.max(8, Math.round(18 * scale));
+    const maxTickLeftX = bubbleRight - tickSafeGap;
+    const rightAnchorX = Math.min(maxTickLeftX, timeBox.x2);
 
     ctx.save();
     ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
     const measuredW = Math.ceil(ctx.measureText(state.adjustedOutgoingTime).width);
-    const boxW = Math.max(8, rightAnchorX - timeBox.x1);
-    const coverW = Math.max(boxW, measuredW) + Math.max(8, Math.round(12 * scale));
-    const coverRight = Math.min(bubbleRight - Math.max(2, Math.round(3 * scale)), rightAnchorX + Math.max(2, Math.round(3 * scale)));
-    const coverX = Math.max(0, coverRight - coverW);
-    const padTop = Math.max(3, Math.round(digitH * 0.42));
-    const padBot = Math.max(3, Math.round(5 * scale));
+    const origBoxW = Math.max(10, timeBox.x2 - timeBox.x1);
+    const neededSpanW = Math.max(origBoxW, measuredW) + Math.max(6, Math.round(8 * scale));
+    const coverRight = Math.min(maxTickLeftX, Math.max(rightAnchorX, timeBox.x2) + Math.max(2, Math.round(3 * scale)));
+    const coverX = Math.max(0, Math.min(timeBox.x1 - Math.max(4, Math.round(6 * scale)), coverRight - neededSpanW));
+    const padTop = Math.max(4, Math.round(digitH * 0.48));
+    const padBot = Math.max(3, Math.round(6 * scale));
     const coverY = Math.max(0, timeBox.y1 - padTop);
     const maxBottom = Math.min(bh, bubbleBottom - Math.max(1, Math.round(2 * scale)));
     const coverH = Math.max(8, Math.min(maxBottom - coverY, (timeBox.y2 - timeBox.y1) + padTop + padBot));
+    const drawX = Math.min(Math.round(rightAnchorX), Math.round(coverRight - Math.max(1, Math.round(2 * scale))));
 
     ctx.fillStyle = outBgColor;
     ctx.fillRect(coverX, coverY, Math.max(8, coverRight - coverX), coverH);
@@ -899,7 +901,7 @@ function renderCanvas() {
     ctx.fillStyle = outInkColor;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(state.adjustedOutgoingTime, Math.round(rightAnchorX), Math.round(timeBox.y2));
+    ctx.fillText(state.adjustedOutgoingTime, drawX, Math.round(timeBox.y2));
     ctx.restore();
   }
 
