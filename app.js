@@ -663,7 +663,7 @@ function createAnalysisEngine() {
 
     const tTop = Math.max(bubbleTop + Math.round(10 * scale), bubbleBottom - Math.round(48 * scale));
     const tBot = Math.max(tTop + 8, bubbleBottom - Math.round(6 * scale));
-    const tLeft = Math.max(bubbleLeft + Math.round(20 * scale), bubbleRight - Math.round(210 * scale));
+    const tLeft = Math.max(bubbleLeft + Math.round(20 * scale), bubbleRight - Math.round(240 * scale));
     const tRight = Math.min(bw - 4, bubbleRight - Math.round(8 * scale));
     const blobs = []; let cur = null;
     for (let x = tLeft; x <= tRight; x++) {
@@ -679,7 +679,7 @@ function createAnalysisEngine() {
 
     const nonTick = blobs.filter((b) => {
       const cx = Math.floor((b.x1 + b.x2) / 2);
-      if (cx >= bubbleRight - Math.round(56 * scale) || cx < bubbleRight - Math.round(170 * scale)) return false;
+      if (cx >= bubbleRight - Math.round(38 * scale) || cx < bubbleRight - Math.round(215 * scale)) return false;
       let col = 0, tot = 0;
       for (let y = b.y1; y <= b.y2; y++) for (let x = b.x1; x <= b.x2; x++) {
         const [r, g, bv] = getPixel(x, y);
@@ -876,24 +876,54 @@ function renderCanvas() {
     const outBgColor = isDarkMode ? 'rgb(0, 92, 75)' : 'rgb(217, 253, 211)';
     const outInkColor = isDarkMode ? 'rgb(167, 182, 178)' : 'rgb(102, 119, 129)';
     const digitH = Math.max(6, timeBox.y2 - timeBox.y1);
-    const fontSize = Math.max(8, Math.round(digitH * 1.40));
-    const tickSafeGap = Math.max(8, Math.round(18 * scale));
-    const maxTickLeftX = bubbleRight - tickSafeGap;
-    const rightAnchorX = Math.min(maxTickLeftX, timeBox.x2);
+    const fontSize = Math.max(8, Math.round(digitH * 1.35));
+
+    // Pindai batas kiri ikon centang pada piksel kanvas agar area hapus pas di semua HP
+    const scanX0 = Math.max(0, Math.floor(timeBox.x2 - 4 * scale));
+    const scanX1 = Math.min(bw - 1, Math.floor(bubbleRight - 6 * scale));
+    const scanY0 = Math.max(0, Math.floor(timeBox.y1 - 2 * scale));
+    const scanY1 = Math.min(bh - 1, Math.ceil(timeBox.y2 + 2 * scale));
+    let tickStartX = null;
+    if (scanX1 > scanX0 && scanY1 > scanY0) {
+      const scanW = scanX1 - scanX0 + 1;
+      const scanH = scanY1 - scanY0 + 1;
+      const px = ctx.getImageData(scanX0, scanY0, scanW, scanH).data;
+      let seenDigit = false, emptyCols = 0;
+      for (let dx = 0; dx < scanW; dx++) {
+        let hasInk = false, hasTickTint = false;
+        for (let dy = 0; dy < scanH; dy++) {
+          const idx = (dy * scanW + dx) * 4;
+          const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (isDarkMode ? lum > 85 : lum < 222) {
+            hasInk = true;
+            if ((g - r) >= 22 || (b - r) >= 26) hasTickTint = true;
+          }
+        }
+        if (hasTickTint || (seenDigit && emptyCols >= Math.max(4, Math.round(5 * scale)) && hasInk)) {
+          tickStartX = scanX0 + dx;
+          break;
+        }
+        if (hasInk) { seenDigit = true; emptyCols = 0; }
+        else if (seenDigit) { emptyCols++; }
+      }
+    }
 
     ctx.save();
     ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
     const measuredW = Math.ceil(ctx.measureText(state.adjustedOutgoingTime).width);
     const origBoxW = Math.max(10, timeBox.x2 - timeBox.x1);
-    const neededSpanW = Math.max(origBoxW, measuredW) + Math.max(6, Math.round(8 * scale));
-    const coverRight = Math.min(maxTickLeftX, Math.max(rightAnchorX, timeBox.x2) + Math.max(2, Math.round(3 * scale)));
-    const coverX = Math.max(0, Math.min(timeBox.x1 - Math.max(4, Math.round(6 * scale)), coverRight - neededSpanW));
-    const padTop = Math.max(4, Math.round(digitH * 0.48));
-    const padBot = Math.max(3, Math.round(6 * scale));
+    const neededSpanW = Math.max(origBoxW, measuredW) + Math.max(10, Math.round(14 * scale));
+    const coverRight = tickStartX !== null
+      ? Math.max(timeBox.x2 + Math.max(2, Math.round(3 * scale)), tickStartX - Math.max(2, Math.round(3 * scale)))
+      : Math.min(bubbleRight - Math.max(10, Math.round(24 * scale)), Math.max(timeBox.x2 + Math.max(6, Math.round(10 * scale)), bubbleRight - Math.round(48 * scale)));
+    const coverX = Math.max(0, Math.min(timeBox.x1 - Math.max(6, Math.round(10 * scale)), coverRight - neededSpanW));
+    const padTop = Math.max(5, Math.round(digitH * 0.45));
+    const padBot = Math.max(4, Math.round(6 * scale));
     const coverY = Math.max(0, timeBox.y1 - padTop);
     const maxBottom = Math.min(bh, bubbleBottom - Math.max(1, Math.round(2 * scale)));
     const coverH = Math.max(8, Math.min(maxBottom - coverY, (timeBox.y2 - timeBox.y1) + padTop + padBot));
-    const drawX = Math.min(Math.round(rightAnchorX), Math.round(coverRight - Math.max(1, Math.round(2 * scale))));
+    const drawX = Math.round(coverRight - Math.max(2, Math.round(3 * scale)));
 
     ctx.fillStyle = outBgColor;
     ctx.fillRect(coverX, coverY, Math.max(8, coverRight - coverX), coverH);
