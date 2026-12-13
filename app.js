@@ -937,26 +937,28 @@ function renderCanvas() {
     const { scale, timeBox, replyBubble } = state.baseMetrics;
     const { replyTop, replyBottom, replyRight, replyBgColor, replyTimeBox, replyTimeInkColor, leftNeighborGap } = replyBubble;
 
-    const maxSafeLeft = Math.max(1, Math.floor(((leftNeighborGap || 12) - 2) / 2));
-    const safeLeftPad = Math.min(Math.max(2, Math.round(4 * scale)), maxSafeLeft);
+    const maxSafeLeft = Math.max(1, Math.floor(((leftNeighborGap || 8) - 2) / 2));
+    const safeLeftPad = Math.min(Math.max(1, Math.round(2 * scale)), maxSafeLeft);
     const innerRightWall = replyRight - Math.max(2, Math.round(3 * scale));
 
     const replyDigitH = Math.max(6, replyTimeBox.y2 - replyTimeBox.y1);
     const outgoingDigitH = timeBox ? Math.max(6, timeBox.y2 - timeBox.y1) : replyDigitH;
-    const targetDigitH = outgoingDigitH;
-    const fontSize = Math.max(8, Math.round(targetDigitH * 1.40));
+    const targetDigitH = Math.min(outgoingDigitH, Math.round(replyDigitH * 1.10));
+    let fontSize = Math.max(8, Math.round(targetDigitH * 1.28));
 
     ctx.save();
     ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
-    const measuredW = Math.ceil(ctx.measureText(state.adjustedReplyTime).width);
-    const outBoxW = timeBox ? Math.max(0, timeBox.x2 - timeBox.x1) : 0;
-    const targetCoverW = Math.max(replyTimeBox.x2 - replyTimeBox.x1, measuredW, Math.round(outBoxW * 0.95));
 
-    const padTop = Math.max(2, Math.round(targetDigitH * 0.38));
+    const padTop = Math.max(1, Math.round(replyDigitH * 0.18));
     const padBottom = Math.max(2, Math.round(4 * scale));
     const minBubbleInnerX = replyBubble.replyLeft + Math.max(6, Math.round(10 * scale));
-    const desiredLeftX = Math.min(replyTimeBox.x1 - safeLeftPad, replyTimeBox.x2 - targetCoverW - Math.max(2, Math.round(3 * scale)));
-    const coverX = Math.max(minBubbleInnerX, desiredLeftX);
+    const coverX = Math.max(minBubbleInnerX, replyTimeBox.x1 - safeLeftPad);
+    const maxTextW = Math.max(8, replyTimeBox.x2 - coverX - 1);
+    const measuredW = Math.ceil(ctx.measureText(state.adjustedReplyTime).width);
+    if (measuredW > maxTextW) {
+      fontSize = Math.max(7, Math.floor(fontSize * (maxTextW / measuredW)));
+      ctx.font = `500 ${fontSize}px Roboto, "Segoe UI", Helvetica, Arial, sans-serif`;
+    }
     const coverRight = Math.max(replyTimeBox.x2 + Math.max(2, Math.round(3 * scale)), innerRightWall);
     const coverY = Math.max(replyTop + Math.max(2, Math.round(3 * scale)), replyTimeBox.y1 - padTop);
     const maxCoverBottom = replyBottom - Math.max(1, Math.round(2 * scale));
