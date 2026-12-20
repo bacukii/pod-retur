@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v48';
+const CACHE_NAME = 'pod-retur-v49';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -7,10 +7,10 @@ const CORE_ASSETS = [
   './manifest.json'
 ];
 const OPTIONAL_ASSETS = [
-  './icon.svg?v=2',
-  './icon-192.png?v=2',
-  './icon-512.png?v=2',
-  './icon-512-maskable.png?v=2'
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -87,3 +87,4 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(fetchCacheFirst(event.request));
 });
+
