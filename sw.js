@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pod-retur-v50';
+const CACHE_NAME = 'pod-retur-v51';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -37,7 +37,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith('pod-retur-') && key !== CACHE_NAME)
             .map((oldKey) => caches.delete(oldKey))
         )
       )
