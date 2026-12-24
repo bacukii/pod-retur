@@ -1,0 +1,278 @@
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+body {
+  background-color: #0f172a;
+  color: #f8fafc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.min-h-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-header {
+  padding-top: calc(1rem + env(safe-area-inset-top));
+  padding-left: calc(1rem + env(safe-area-inset-left));
+  padding-right: calc(1rem + env(safe-area-inset-right));
+}
+
+#finalImage {
+  -webkit-touch-callout: default;
+  pointer-events: auto;
+  user-select: auto;
+}
+
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type=number] {
+  -moz-appearance: textfield;
+}
+
+/* Ergonomi target sentuh minimal 44x44 px */
+.btn-step {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.input-num {
+  min-height: 44px;
+  padding: 0.5rem 0.25rem;
+}
+
+.touch-toggle {
+  min-width: 48px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.toggle-track {
+  position: relative;
+}
+
+.touch-file {
+  min-height: 44px;
+}
+
+.touch-file::file-selector-button {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.btn-download {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.625rem 1rem;
+}
+
+.btn-action {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.875rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease;
+}
+
+/* Indikator fokus aksesibel (WCAG 2.2) */
+button:focus-visible,
+input:focus-visible,
+.touch-slider:focus-visible,
+.touch-file:focus-visible {
+  outline: 2px solid #f87171;
+  outline-offset: 2px;
+}
+
+#toggleLock:focus-visible + .toggle-track {
+  outline: 2px solid #f87171;
+  outline-offset: 2px;
+}
+
+/* Kustomisasi Range Slider Ramah Sentuh */
+.touch-slider {
+  height: 44px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+
+.touch-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 6px;
+  cursor: pointer;
+  background: #334155;
+  border-radius: 9999px;
+}
+
+.touch-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 22px;
+  width: 22px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #f8fafc;
+  cursor: pointer;
+  margin-top: -8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.touch-slider::-moz-range-track {
+  width: 100%;
+  height: 6px;
+  cursor: pointer;
+  background: #334155;
+  border-radius: 9999px;
+}
+
+.touch-slider::-moz-range-thumb {
+  height: 22px;
+  width: 22px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #f8fafc;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* Indikator titik status jaringan */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.status-dot-online {
+  background-color: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
+}
+
+.status-dot-offline {
+  background-color: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.75);
+}
+
+/* Banner Instalasi & Pembaruan SW */
+.install-banner:not(.hidden),
+.update-banner:not(.hidden) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.install-banner {
+  background-color: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.25);
+}
+
+.install-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.install-banner-actions,
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.btn-install {
+  background-color: #dc2626;
+  color: #ffffff;
+  border: 1px solid #ef4444;
+}
+
+.btn-install:hover {
+  background-color: #b91c1c;
+}
+
+.update-banner {
+  background-color: #1e293b;
+  border: 1px solid #10b981;
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.25);
+}
+
+.btn-reload {
+  background-color: #047857;
+  color: #ffffff;
+  border: 1px solid #10b981;
+}
+
+.btn-reload:hover {
+  background-color: #065f46;
+}
+
+.btn-dismiss {
+  background-color: #334155;
+  color: #f8fafc;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0;
+}
+
+.btn-dismiss:hover {
+  background-color: #475569;
+}
+
+/* Toast Notification */
+.toast-notif {
+  position: fixed;
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2rem);
+  color: #ffffff;
+  padding: 0.625rem 1.25rem;
+  border-radius: 9999px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  transition: opacity 0.3s ease;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toast-success {
+  background-color: #047857;
+}
+
+.toast-warning {
+  background-color: #475569;
+}
+
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}

@@ -1,9 +1,11 @@
-const CACHE_NAME = 'pod-retur-v24';
+const CACHE_NAME = 'pod-retur-v25';
 
 const LOCAL_ASSETS = [
   './',
   './index.html',
   './style.css',
+  './app.css',
+  './app.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
