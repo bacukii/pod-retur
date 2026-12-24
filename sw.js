@@ -1,13 +1,10 @@
-const CACHE_NAME = 'pod-retur-v51';
-const CORE_ASSETS = [
+const CACHE_NAME = 'pod-retur-v24';
+
+const LOCAL_ASSETS = [
   './',
   './index.html',
-  './app.js',
   './style.css',
-  './manifest.json'
-];
-const OPTIONAL_ASSETS = [
-  './icon.svg',
+  './manifest.json',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png'
@@ -16,29 +13,18 @@ const OPTIONAL_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(async (cache) => {
-        await Promise.all(
-          CORE_ASSETS.map((assetUrl) =>
-            cache.add(new Request(assetUrl, { cache: 'no-store' }))
-          )
-        );
-        await Promise.allSettled(
-          OPTIONAL_ASSETS.map((assetUrl) =>
-            cache.add(new Request(assetUrl, { cache: 'no-store' }))
-          )
-        );
-      })
+      .then((cache) => cache.addAll(LOCAL_ASSETS))
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) =>
+      .then((cacheNames) =>
         Promise.all(
-          keys
-            .filter((key) => key.startsWith('pod-retur-') && key !== CACHE_NAME)
-            .map((oldKey) => caches.delete(oldKey))
+          cacheNames
+            .filter((name) => name !== CACHE_NAME)
+            .map((name) => caches.delete(name))
         )
       )
       .then(() => self.clients.claim())
@@ -51,40 +37,55 @@ self.addEventListener('message', (event) => {
   }
 });
 
-async function fetchCacheFirst(request) {
-  const cachedResponse = await caches.match(request, { ignoreSearch: true });
-  if (cachedResponse) {
-    return cachedResponse;
-  }
-
-  try {
-    const networkResponse = await fetch(request);
-    if (
-      networkResponse &&
-      networkResponse.status === 200 &&
-      (networkResponse.type === 'basic' || networkResponse.type === 'cors')
-    ) {
-      const responseClone = networkResponse.clone();
-      caches.open(CACHE_NAME).then((cache) => {
-        cache.put(request, responseClone);
-      });
-    }
-    return networkResponse;
-  } catch (err) {
-    if (request.mode === 'navigate') {
-      const fallbackPage = await caches.match('./index.html');
-      if (fallbackPage) return fallbackPage;
-    }
-    throw err;
-  }
-}
-
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
+    return;
+  }
 
-  const url = new URL(event.request.url);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  // Fallback navigasi SPA/PWA ke ./index.html saat offline
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            const rootResponseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put('./index.html', responseToCache);
+              cache.put('./', rootResponseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() =>
+          caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+        )
+    );
+    return;
+  }
 
-  event.respondWith(fetchCacheFirst(event.request));
+  // Strategi Cache-First + background refresh untuk aset App Shell
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      const fetchPromise = fetch(event.request)
+        .then((networkResponse) => {
+          if (
+            networkResponse &&
+            networkResponse.status === 200 &&
+            networkResponse.type === 'basic'
+          ) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          console.log('[SW] Mode Offline & aset tidak ada di cache:', event.request.url);
+        });
+
+      return cachedResponse || fetchPromise;
+    })
+  );
 });
-

@@ -2,16 +2,14 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   
   <!-- PWA Meta Tags -->
-  <title>POD Retur — Editor Screenshot</title>
+  <title>POD Retur by Mitchell</title>
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#dc2626">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <meta name="description" content="Utilitas penyesuaian header kontak dan waktu pada screenshot bukti chat POD Retur">
+  <meta name="description" content="Tool auto-replace header POD Retur J&T">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,24 +18,12 @@
   <!-- Local Compiled Tailwind CSS -->
   <link rel="stylesheet" href="./style.css">
   <style>
-    html, body {
-      overscroll-behavior-y: contain;
-    }
     body {
-      min-height: 100dvh;
-      padding-bottom: calc(4rem + env(safe-area-inset-bottom));
       background-color: #0f172a;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
-    #appHeader {
-      padding-top: calc(1rem + env(safe-area-inset-top));
-    }
-    .touch-target-44 {
-      min-width: 2.75rem;
-      min-height: 2.75rem;
-    }
-    .preview-img {
+    #finalImage {
       -webkit-touch-callout: default;
       pointer-events: auto;
       user-select: auto;
@@ -84,103 +70,20 @@
       background-color: #f59e0b;
       box-shadow: 0 0 6px rgba(245, 158, 11, 0.75);
     }
-    .btn-export-action {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-      min-height: 2.75rem;
-      min-width: 7.75rem;
-      padding: 0.5rem 0.9rem;
-      border-radius: 0.5rem;
-      font-size: 0.75rem;
-      line-height: 1;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.025em;
-      transition: background-color 0.15s ease;
-    }
-    .btn-export-action.hidden {
-      display: none;
-    }
-    .btn-reroll-style {
-      border: 1px solid #475569;
-      background-color: #1e293b;
-      color: #e2e8f0;
-    }
-    .btn-reroll-style:hover {
-      background-color: #334155;
-    }
-    .flex-wrap {
-      flex-wrap: wrap;
-    }
-    .w-7 {
-      width: 1.75rem;
-    }
-    .h-7 {
-      height: 1.75rem;
-    }
-    .justify-end {
-      justify-content: flex-end;
-    }
-    .shrink-0 {
-      flex-shrink: 0;
-    }
-    #swUpdateBanner {
-      bottom: 1rem;
-      left: 1rem;
-      right: 1rem;
-      max-width: 28rem;
-      z-index: 95;
-      border-color: rgba(239, 68, 68, 0.6);
-      color: #f1f5f9;
-    }
-    #btnReloadSw {
-      padding: 0.5rem 0.875rem;
-    }
-    #analyzingOverlay {
-      inset: 0;
-      z-index: 90;
-      background-color: rgba(15, 23, 42, 0.8);
-      -webkit-backdrop-filter: blur(4px);
-      backdrop-filter: blur(4px);
-    }
-    #analyzingOverlay > div {
-      width: 3rem;
-      height: 3rem;
-      border-width: 4px;
-      border-style: solid;
-      border-color: rgba(239, 68, 68, 0.3);
-      border-top-color: #ef4444;
-    }
-    #analyzingOverlay p.text-slate-200 {
-      color: #e2e8f0;
-    }
-    #toggleLock:focus-visible + div {
-      outline: 2px solid #ef4444;
-      outline-offset: 2px;
-    }
   </style>
-  <script src="./app.js" defer></script>
 </head>
-<body class="flex flex-col">
+<body class="min-h-screen flex flex-col pb-16">
 
   <!-- Header -->
-  <header id="appHeader" class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-50 shadow-md">
+  <header class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-50 shadow-md">
     <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <!-- Logo Aplikasi: Bingkai Dokumen & Paket Terverifikasi -->
-        <div class="bg-red-600 p-2 rounded-xl flex items-center justify-center w-12 h-12 shadow-lg border border-red-500 select-none">
-          <svg aria-hidden="true" class="w-7 h-7 text-white" viewBox="0 0 32 32" fill="none">
-            <rect x="4" y="5" width="18" height="22" rx="3.5" stroke="currentColor" stroke-width="2.4"/>
-            <path d="M8.5 11.5H17.5M8.5 16H14.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-            <circle cx="22.5" cy="21.5" r="6.5" fill="#0f172a" stroke="currentColor" stroke-width="2.2"/>
-            <path d="M19.8 21.6L21.6 23.4L25.4 19.6" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+        <div class="bg-red-600 p-2 rounded-lg flex items-center justify-center w-12 h-12 shadow-lg border border-red-500">
+          <span class="text-white font-black italic text-[16px] tracking-tighter">J&T</span>
         </div>
         <div class="flex items-center h-12">
           <h1 class="font-bold text-2xl leading-none text-red-500 flex items-baseline gap-1.5">
-            POD Retur <span class="text-slate-300 font-normal text-sm">Editor</span>
+            POD Retur <span class="text-slate-300 font-normal text-sm">by Mitchell</span>
           </h1>
         </div>
       </div>
@@ -193,11 +96,11 @@
     </div>
   </header>
 
-  <main id="appMain" class="flex-1 max-w-4xl mx-auto w-full p-4 flex flex-col gap-6">
+  <main class="flex-1 max-w-4xl mx-auto w-full p-4 flex flex-col gap-6">
 
     <!-- PANEL 1: UPLOAD & KONTROL -->
     <section class="bg-slate-800 rounded-2xl shadow-xl overflow-hidden border border-slate-700">
-      <div class="p-4 border-b border-slate-700 bg-slate-800/50 flex items-center justify-between gap-2">
+      <div class="p-4 border-b border-slate-700 bg-slate-800/50">
         <h2 class="font-semibold text-red-400 flex items-center gap-2">
           <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M0 416c0 17.7 14.3 32 32 32l54.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 448c17.7 0 32-14.3 32-32s-14.3-32-32-32l-246.7 0c-12.3-28.3-40.5-48-73.3-48s-61 19.7-73.3 48L32 384c-17.7 0-32 14.3-32 32zm128 0a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zM320 256a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zm32-80c-32.8 0-61 19.7-73.3 48L32 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l246.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48l54.7 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-54.7 0c-12.3-28.3-40.5-48-73.3-48zM192 128a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm73.3-64C253 35.7 224.8 16 192 16s-61 19.7-73.3 48L32 64C14.3 64 0 78.3 0 96s14.3 32 32 32l86.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 128c17.7 0 32-14.3 32-32s-14.3-32-32-32L265.3 64z"/></svg>
           Panel Kontrol
@@ -205,27 +108,26 @@
       </div>
       
       <div class="p-4 space-y-5">
-        <!-- UPLOAD 1: SCREENSHOT CHAT UTAMA & UPLOAD 2: SCREENSHOT HEADER KONTAK -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 relative overflow-hidden">
-            <label for="uploadBase" class="block text-xs text-slate-300 mb-2 font-semibold uppercase">1. Screenshot Chat Utama</label>
+            <label for="uploadBase" class="block text-xs text-slate-400 mb-2 font-semibold uppercase">1. Fake Chat</label>
             <input type="file" id="uploadBase" accept="image/*" class="block w-full text-sm text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-red-500/10 file:text-red-400 hover:file:bg-red-500/20 cursor-pointer">
           </div>
           <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 relative overflow-hidden">
-            <label for="uploadHeader" class="block text-xs text-slate-300 mb-2 font-semibold uppercase">2. Screenshot Header Kontak</label>
+            <label for="uploadHeader" class="block text-xs text-slate-400 mb-2 font-semibold uppercase">2. Ganti Kepala</label>
             <input type="file" id="uploadHeader" accept="image/*" class="block w-full text-sm text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-500/10 file:text-blue-400 hover:file:bg-blue-500/20 cursor-pointer">
           </div>
         </div>
 
-        <!-- PRESISI POTONGAN HEADER -->
         <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 transition-all duration-300">
           <div class="flex justify-between items-center">
-            <h3 class="text-slate-300 text-sm font-semibold">Presisi Potongan Header</h3>
+            <h3 class="text-slate-300 text-sm font-semibold">Presisi Potongan</h3>
             <div class="flex items-center gap-3">
               <span id="lockText" class="text-xs font-bold uppercase tracking-wider text-red-400">LOCKED</span>
-              <label class="touch-target-44 relative inline-flex items-center justify-end cursor-pointer">
+              <label class="relative inline-flex items-center cursor-pointer">
+                <!-- Secara default di set checked (Terkunci) -->
                 <input type="checkbox" id="toggleLock" aria-label="Kunci atau buka pengaturan presisi potongan" class="sr-only peer" checked>
-                <div class="relative w-11 h-6 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
+                <div class="w-11 h-6 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
               </label>
             </div>
           </div>
@@ -235,37 +137,37 @@
             <!-- KONTROL 1: TINGGI HEADER -->
             <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50 space-y-3">
               <div class="flex justify-between items-center">
-                <label for="valHeight" class="text-xs font-semibold text-slate-300">Tinggi Area Header (px)</label>
+                <label for="valHeight" class="text-xs font-semibold text-slate-300">Tinggi Header (Potongan)</label>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="decHeight" aria-label="Kurangi tinggi header" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
-                  <input type="number" id="valHeight" value="272" aria-label="Nilai tinggi header dalam piksel" class="touch-target-44 w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
-                  <button type="button" id="incHeight" aria-label="Tambah tinggi header" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
+                  <button type="button" id="decHeight" aria-label="Kurangi tinggi header" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
+                  <input type="number" id="valHeight" value="275" aria-label="Nilai tinggi header dalam piksel" class="w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
+                  <button type="button" id="incHeight" aria-label="Tambah tinggi header" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
                 </div>
               </div>
-              <input type="range" id="sliderHeight" min="50" max="800" value="272" aria-label="Slider tinggi header" class="w-full appearance-none">
+              <input type="range" id="sliderHeight" min="50" max="800" value="275" aria-label="Slider tinggi header" class="w-full appearance-none">
             </div>
 
             <!-- KONTROL 2: SOURCE Y -->
             <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50 space-y-3">
               <div class="flex justify-between items-center">
-                <label for="valSourceY" class="text-xs font-semibold text-slate-300">Batas Potong Atas (Lewati Status Bar)</label>
+                <label for="valSourceY" class="text-xs font-semibold text-slate-300">Posisi Potong Asal (Lewati Status Bar)</label>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="decSourceY" aria-label="Kurangi batas potong atas" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
-                  <input type="number" id="valSourceY" value="0" aria-label="Nilai batas potong atas dalam piksel" class="touch-target-44 w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
-                  <button type="button" id="incSourceY" aria-label="Tambah batas potong atas" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
+                  <button type="button" id="decSourceY" aria-label="Kurangi posisi potong asal" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
+                  <input type="number" id="valSourceY" value="0" aria-label="Nilai posisi potong asal dalam piksel" class="w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
+                  <button type="button" id="incSourceY" aria-label="Tambah posisi potong asal" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
                 </div>
               </div>
-              <input type="range" id="sliderSourceY" min="0" max="600" value="0" aria-label="Slider batas potong atas" class="w-full appearance-none">
+              <input type="range" id="sliderSourceY" min="0" max="600" value="0" aria-label="Slider posisi potong asal" class="w-full appearance-none">
             </div>
 
             <!-- KONTROL 3: TARGET Y -->
             <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50 space-y-3">
               <div class="flex justify-between items-center">
-                <label for="valTargetY" class="text-xs font-semibold text-slate-300">Posisi Tempel Vertikal</label>
+                <label for="valTargetY" class="text-xs font-semibold text-slate-300">Posisi Tempel (Geser ke Bawah)</label>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="decTargetY" aria-label="Kurangi posisi tempel" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
-                  <input type="number" id="valTargetY" value="0" aria-label="Nilai posisi tempel dalam piksel" class="touch-target-44 w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
-                  <button type="button" id="incTargetY" aria-label="Tambah posisi tempel" class="touch-target-44 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
+                  <button type="button" id="decTargetY" aria-label="Kurangi posisi tempel" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">-</button>
+                  <input type="number" id="valTargetY" value="0" aria-label="Nilai posisi tempel dalam piksel" class="w-16 bg-slate-900 border border-slate-600 text-red-400 font-mono rounded py-1.5 text-sm text-center focus:border-red-500 outline-none transition-colors">
+                  <button type="button" id="incTargetY" aria-label="Tambah posisi tempel" class="w-8 h-8 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded shadow text-white font-bold text-lg flex items-center justify-center select-none pb-0.5">+</button>
                 </div>
               </div>
               <input type="range" id="sliderTargetY" min="0" max="600" value="0" aria-label="Slider posisi tempel" class="w-full appearance-none">
@@ -275,33 +177,24 @@
       </div>
     </section>
 
-    <!-- Canvas Render -->
-    <canvas id="canvasSingle" class="hidden"></canvas>
+    <!-- Canvas Tersembunyi -->
+    <canvas id="hiddenCanvas" class="hidden"></canvas>
 
-    <!-- PANEL 2: HASIL RENDER -->
+    <!-- PANEL 2: AREA HASIL EKSPOR -->
     <section id="exportSection" class="bg-red-900/20 border-2 border-red-500/50 rounded-2xl p-4 text-center hidden">
-      <div class="flex items-center justify-between gap-2 mb-3">
+      <div class="flex items-center justify-between mb-3 border-b border-red-500/30 pb-3">
         <h2 class="font-bold text-red-400 text-sm flex items-center gap-2">
           <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>
           Hasil Gambar
         </h2>
-        <span id="replyOffsetBadge" class="text-[11px] font-mono text-slate-300 bg-slate-900 px-2 py-0.5 rounded-full border border-slate-700 hidden"></span>
-      </div>
-
-      <div class="flex items-center justify-between gap-3 mb-3 border-b border-red-500/30 pb-3">
-        <button type="button" id="btnRerollTime" class="btn-export-action btn-reroll-style hidden">
-          <svg aria-hidden="true" class="w-3.5 h-3.5 fill-current" viewBox="0 0 512 512"><path d="M105.1 202.6c7.7-21.8 20.2-42.3 37.8-59.8c62.5-62.5 163.8-62.5 226.3 0L386.3 160 352 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l111.5 0c0 0 0 0 0 0l.4 0c17.7 0 32-14.3 32-32l0-112c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 35.2L414.4 97.6c-87.5-87.5-229.3-87.5-316.8 0C73.2 122 55.6 150.7 44.8 181.4c-5.9 16.7 2.9 34.9 19.5 40.8s34.9-2.9 40.8-19.5zM39 289.3c-5 1.5-9.8 4.2-13.7 8.2c-4 4-6.7 8.8-8.1 14c-.3 1.2-.6 2.5-.8 3.8c-.3 1.7-.4 3.4-.4 5.1L16 432c0 17.7 14.3 32 32 32s32-14.3 32-32l0-35.1 17.6 17.5c0 0 0 0 0 0c87.5 87.4 229.3 87.4 316.7 0c24.4-24.4 42.1-53.1 52.9-83.8c5.9-16.7-2.9-34.9-19.5-40.8s-34.9 2.9-40.8 19.5c-7.7 21.8-20.2 42.3-37.8 59.8c-62.5 62.5-163.8 62.5-226.3 0l-.1-.1L125.6 352l34.4 0c17.7 0 32-14.3 32-32s-14.3-32-32-32L48.4 288c-1.6 0-3.2 .1-4.8 .3s-3.1 .5-4.6 1z"/></svg>
-          Acak Menit
-        </button>
-
-        <button type="button" id="btnDownloadSingle" style="margin-left: auto;" class="btn-export-action bg-red-600 hover:bg-red-500 active:bg-red-700 text-white shadow-md border border-red-500">
+        <button type="button" id="btnDownload" class="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-[11px] px-3 py-1.5 rounded font-bold uppercase tracking-wide flex items-center gap-1.5 shadow-md border border-red-500 transition-colors">
           <svg aria-hidden="true" class="w-3.5 h-3.5 fill-current" viewBox="0 0 512 512"><path d="M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 242.7-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7 288 32zM64 352c-35.3 0-64 28.7-64 64l0 32c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-32c0-35.3-28.7-64-64-64l-101.5 0-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352 64 352zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
           Download
         </button>
       </div>
 
       <div class="flex justify-center">
-        <img id="finalImageSingle" class="preview-img max-w-full rounded-lg shadow-2xl border border-slate-600 max-h-[70vh] object-contain bg-slate-900 cursor-pointer" alt="Hasil Gambar POD Retur">
+        <img id="finalImage" class="max-w-full rounded-lg shadow-2xl border border-slate-600 max-h-[70vh] object-contain bg-slate-900 cursor-pointer" alt="Hasil Render POD Retur">
       </div>
     </section>
  
@@ -310,22 +203,347 @@
       Tersimpan!
     </div>
 
-
-    <!-- Banner Pembaruan Service Worker -->
-    <div id="swUpdateBanner" role="status" aria-live="polite" class="fixed bottom-4 left-4 right-4 max-w-md mx-auto bg-slate-800 border border-red-500/60 text-slate-100 px-4 py-3 rounded-xl shadow-2xl z-[95] hidden items-center justify-between gap-3">
-      <span class="text-xs font-semibold">Versi baru aplikasi tersedia.</span>
-      <button type="button" id="btnReloadSw" class="touch-target-44 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-xs font-bold uppercase tracking-wider shrink-0">
-        Muat Ulang
-      </button>
-    </div>
-
-    <!-- Overlay saat menganalisis screenshot -->
-    <div id="analyzingOverlay" role="dialog" aria-modal="true" aria-label="Menganalisis screenshot" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[90] hidden items-center justify-center flex-col gap-4">
-      <div class="w-12 h-12 border-4 border-red-500/30 border-t-red-500 rounded-full animate-spin"></div>
-      <p class="text-slate-200 font-semibold text-sm tracking-wide">Menganalisis screenshot…</p>
-      <p class="text-slate-400 text-xs">Resolusi rendah · deteksi bubble &amp; jam</p>
-    </div>
-
   </main>
+
+  <script>
+    const state = {
+      baseImg: null,
+      headerImg: null,
+      height: 275,
+      sourceY: 0,
+      targetY: 0,
+      ghostingEnabled: true,
+      ghostingColor: '#ffffff'
+    };
+
+    const icons = {
+      check: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg>',
+      offline: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 640 512"><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c8.4-19.3 10.6-41.4 4.8-63.3c-11.1-41.5-47.8-69.4-88.6-71.1c-5.8-.2-9.2 6.1-7.4 11.7c2.1 6.4 3.3 13.2 3.3 20.3c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zM373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5L373 389.9z"/></svg>',
+      online: '<svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 640 512"><path d="M54.2 202.9C123.2 136.7 216.8 96 320 96s196.8 40.7 265.8 106.9c12.8 12.2 33 11.8 45.2-.9s11.8-33-.9-45.2C549.7 79.5 440.4 32 320 32S90.3 79.5 9.8 156.7C-2.9 169-3.3 189.2 8.9 202s32.5 13.2 45.2 .9zM320 256c56.8 0 108.6 21.1 148.2 56c13.3 11.7 33.5 10.4 45.2-2.8s10.4-33.5-2.8-45.2C459.8 219.2 393 192 320 192s-139.8 27.2-190.5 72c-13.3 11.7-14.5 31.9-2.8 45.2s31.9 14.5 45.2 2.8c39.5-34.9 91.3-56 148.2-56zm64 160a64 64 0 1 0 -128 0 64 64 0 1 0 128 0z"/></svg>',
+      sync: '<svg aria-hidden="true" class="w-4 h-4 fill-current animate-spin" viewBox="0 0 512 512"><path d="M142.9 142.9c-17.5 17.5-30.1 38-37.8 59.8c-5.9 16.7-24.2 25.4-40.8 19.5s-25.4-24.2-19.5-40.8C55.6 150.7 73.2 122 97.6 97.6c87.2-87.2 228.3-87.5 315.8-1L455 55c6.9-6.9 17.2-8.9 26.2-5.2s14.8 12.5 14.8 22.2l0 128c0 13.3-10.7 24-24 24l-8.4 0c0 0 0 0 0 0L344 224c-9.7 0-18.5-5.8-22.2-14.8s-1.7-19.3 5.2-26.2l41.1-41.1c-62.6-61.5-163.1-61.2-225.3 1zM16 312c0-13.3 10.7-24 24-24l7.6 0 .7 0L168 288c9.7 0 18.5 5.8 22.2 14.8s1.7 19.3-5.2 26.2l-41.1 41.1c62.6 61.5 163.1 61.2 225.3-1c17.5-17.5 30.1-38 37.8-59.8c5.9-16.7 24.2-25.4 40.8-19.5s25.4 24.2 19.5 40.8c-10.8 30.6-28.4 59.3-52.9 83.8c-87.2 87.2-228.3 87.5-315.8 1L57 457c-6.9 6.9-17.2 8.9-26.2 5.2S16 449.7 16 440l0-119.6 0-.7 0-7.6z"/></svg>'
+    };
+
+    const ui = {
+      uploadBase: document.getElementById('uploadBase'),
+      uploadHeader: document.getElementById('uploadHeader'),
+      toggleLock: document.getElementById('toggleLock'),
+      lockText: document.getElementById('lockText'),
+      cropControls: document.getElementById('cropControls'),
+      canvas: document.getElementById('hiddenCanvas'),
+      exportSection: document.getElementById('exportSection'),
+      finalImage: document.getElementById('finalImage'),
+      btnDownload: document.getElementById('btnDownload'),
+      toastNotif: document.getElementById('toastNotif'),
+      networkDot: document.getElementById('networkDot'),
+      networkLabel: document.getElementById('networkLabel')
+    };
+
+    const ctx = ui.canvas.getContext('2d');
+    let controls = {};
+    let toastTimer = null;
+    let lastOnlineState = navigator.onLine;
+
+    // Komponen Input Sync (Number + Slider + Plus/Minus)
+    function setupControl(inputId, sliderId, decId, incId, stateKey) {
+      const input = document.getElementById(inputId);
+      const slider = document.getElementById(sliderId);
+      const btnDec = document.getElementById(decId);
+      const btnInc = document.getElementById(incId);
+
+      const updateVal = (newVal, force = false) => {
+        if (ui.toggleLock.checked && !force) return;
+        let num = parseInt(newVal, 10) || 0;
+        
+        const min = parseInt(slider.min, 10);
+        const max = parseInt(slider.max, 10);
+        if (num < min) num = min;
+        if (num > max) num = max;
+
+        input.value = num;
+        slider.value = num;
+        state[stateKey] = num;
+        
+        try {
+          localStorage.setItem('pod_retur_state', JSON.stringify({
+            height: state.height,
+            sourceY: state.sourceY,
+            targetY: state.targetY
+          }));
+        } catch (err) {
+          console.warn('Gagal menyimpan preferensi lokal:', err);
+        }
+        
+        render();
+      };
+
+      input.addEventListener('input', (e) => updateVal(e.target.value));
+      slider.addEventListener('input', (e) => updateVal(e.target.value));
+      btnDec.addEventListener('click', () => updateVal(parseInt(input.value, 10) - 1));
+      btnInc.addEventListener('click', () => updateVal(parseInt(input.value, 10) + 1));
+      
+      return { input, slider, btnDec, btnInc, updateVal };
+    }
+
+    function updateNetworkStatus(notifyUser = false) {
+      const isOnline = navigator.onLine;
+      ui.networkDot.className = isOnline
+        ? 'status-dot status-dot-online'
+        : 'status-dot status-dot-offline';
+      ui.networkLabel.textContent = isOnline ? 'Online' : 'Offline';
+
+      if (notifyUser && isOnline !== lastOnlineState) {
+        if (isOnline) {
+          showToast(`${icons.online} Koneksi kembali pulih`, false);
+        } else {
+          showToast(`${icons.offline} Anda sedang offline (Mode PWA aktif)`, true);
+        }
+      }
+      lastOnlineState = isOnline;
+    }
+
+    function init() {
+      // Minta browser mempertahankan storage offline
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(() => {});
+      }
+
+      ui.uploadBase.addEventListener('change', (e) => handleUpload(e, 'base'));
+      ui.uploadHeader.addEventListener('change', (e) => handleUpload(e, 'header'));
+
+      controls.height = setupControl('valHeight', 'sliderHeight', 'decHeight', 'incHeight', 'height');
+      controls.sourceY = setupControl('valSourceY', 'sliderSourceY', 'decSourceY', 'incSourceY', 'sourceY');
+      controls.targetY = setupControl('valTargetY', 'sliderTargetY', 'decTargetY', 'incTargetY', 'targetY');
+
+      let savedState = null;
+      try {
+        savedState = JSON.parse(localStorage.getItem('pod_retur_state'));
+      } catch (err) {
+        savedState = null;
+      }
+
+      if (savedState) {
+        controls.height.updateVal(savedState.height ?? 275, true);
+        controls.sourceY.updateVal(savedState.sourceY ?? 0, true);
+        controls.targetY.updateVal(savedState.targetY ?? 0, true);
+      } else {
+        controls.height.updateVal(275, true);
+        controls.sourceY.updateVal(0, true);
+        controls.targetY.updateVal(0, true);
+      }
+
+      ui.toggleLock.addEventListener('change', handleLock);
+      handleLock({ target: ui.toggleLock });
+
+      ui.btnDownload.addEventListener('click', downloadImage);
+
+      // Inisialisasi & pantau status jaringan berlapis
+      updateNetworkStatus(false);
+      window.addEventListener('offline', () => updateNetworkStatus(true));
+      window.addEventListener('online', () => updateNetworkStatus(true));
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          updateNetworkStatus(true);
+        }
+      });
+
+      // Registrasi Service Worker dengan pembaruan aman
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').then((reg) => {
+            reg.addEventListener('updatefound', () => {
+              const newWorker = reg.installing;
+              if (!newWorker) return;
+
+              newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  // Jika sedang mengedit gambar, jangan reload paksa agar pekerjaan tidak hilang
+                  if (state.baseImg || state.headerImg) {
+                    showToast(`${icons.sync} Update tersedia. Simpan gambar lalu muat ulang.`, false);
+                  } else {
+                    newWorker.postMessage({ type: 'SKIP_WAITING' });
+                    showToast(`${icons.sync} Memperbarui aplikasi...`, false);
+                  }
+                }
+              });
+            });
+          }).catch((err) => {
+            console.error('Registrasi Service Worker gagal:', err);
+          });
+
+          let refreshing = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (refreshing) return;
+            refreshing = true;
+            window.location.reload();
+          });
+        });
+      }
+    }
+
+    function handleLock(e) {
+      const isLocked = e.target.checked;
+      ui.lockText.textContent = isLocked ? 'LOCKED' : 'UNLOCKED';
+      ui.lockText.className = isLocked
+        ? 'text-xs font-bold uppercase tracking-wider text-red-400'
+        : 'text-xs font-bold uppercase tracking-wider text-slate-400';
+
+      if (isLocked) {
+        ui.cropControls.classList.add('hidden');
+      } else {
+        ui.cropControls.classList.remove('hidden');
+      }
+
+      ['height', 'sourceY', 'targetY'].forEach(key => {
+        const { input, slider, btnDec, btnInc } = controls[key];
+        input.disabled = isLocked;
+        slider.disabled = isLocked;
+        btnDec.disabled = isLocked;
+        btnInc.disabled = isLocked;
+      });
+    }
+
+    function compressImage(file, maxWidth = 1080, quality = 0.80) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+          img.onload = () => {
+            if (img.width <= maxWidth) {
+              resolve(img);
+              return;
+            }
+
+            const canvas = document.createElement('canvas');
+            const scale = maxWidth / img.width;
+            canvas.width = maxWidth;
+            canvas.height = Math.round(img.height * scale);
+
+            const tempCtx = canvas.getContext('2d');
+            tempCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            const compressedImg = new Image();
+            compressedImg.onload = () => resolve(compressedImg);
+            compressedImg.src = canvas.toDataURL('image/jpeg', quality);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleUpload(event, type) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      try {
+        const img = await compressImage(file, 1080, 0.80);
+        if (type === 'base') {
+          state.baseImg = img;
+        } else {
+          state.headerImg = img;
+        }
+        checkReady();
+      } catch (err) {
+        console.error('Gagal memproses gambar:', err);
+        alert('Gagal memproses gambar. Coba file lain.');
+      }
+    }
+
+    function checkReady() {
+      if (state.baseImg) {
+        ui.exportSection.classList.remove('hidden');
+        ui.exportSection.classList.add('flex', 'flex-col');
+        render();
+      }
+    }
+
+    function render() {
+      if (!state.baseImg) return;
+
+      const bw = state.baseImg.width;
+      const bh = state.baseImg.height;
+
+      ui.canvas.width = bw;
+      ui.canvas.height = bh;
+
+      ctx.drawImage(state.baseImg, 0, 0, bw, bh);
+
+      if (state.ghostingEnabled) {
+        ctx.fillStyle = state.ghostingColor;
+        ctx.fillRect(0, 0, bw, state.targetY + state.height);
+      }
+
+      if (state.headerImg) {
+        const cropH = state.height;
+        const scaleH = bw / state.headerImg.width;
+        const sourceH = cropH / scaleH;
+
+        ctx.drawImage(
+          state.headerImg,
+          0, state.sourceY, state.headerImg.width, sourceH,
+          0, state.targetY, bw, cropH
+        );
+      }
+
+      ui.finalImage.src = ui.canvas.toDataURL('image/jpeg', 0.75);
+    }
+
+    function showToast(customMessage = null, isWarning = false) {
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+      }
+
+      ui.toastNotif.innerHTML = customMessage || `${icons.check} Tersimpan!`;
+      ui.toastNotif.className = isWarning 
+        ? 'fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-600 text-white px-5 py-2.5 rounded-full shadow-xl text-sm font-bold tracking-wide transition-opacity duration-300 z-[100] flex items-center gap-2'
+        : 'fixed bottom-20 left-1/2 -translate-x-1/2 bg-emerald-600 text-white px-5 py-2.5 rounded-full shadow-xl text-sm font-bold tracking-wide transition-opacity duration-300 z-[100] flex items-center gap-2';
+
+      ui.toastNotif.classList.remove('opacity-0');
+
+      toastTimer = setTimeout(() => {
+        ui.toastNotif.classList.add('opacity-0');
+        toastTimer = null;
+      }, 2500);
+    }
+
+    function resetApp() {
+      ui.uploadBase.value = '';
+      ui.uploadHeader.value = '';
+
+      state.baseImg = null;
+      state.headerImg = null;
+
+      ui.exportSection.classList.add('hidden');
+      ui.exportSection.classList.remove('flex', 'flex-col');
+
+      ctx.clearRect(0, 0, ui.canvas.width, ui.canvas.height);
+      ui.finalImage.src = '';
+    }
+
+    function downloadImage() {
+      ui.canvas.toBlob((blob) => {
+        if (!blob) return;
+
+        const blobUrl = URL.createObjectURL(blob);
+        const timestamp = new Date().getTime();
+        const link = document.createElement('a');
+
+        link.download = `POD_Retur_${timestamp}.jpg`;
+        link.href = blobUrl;
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+
+        showToast();
+        resetApp();
+      }, 'image/jpeg', 0.72);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
 </body>
 </html>

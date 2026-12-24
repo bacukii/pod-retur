@@ -1,6 +1,6 @@
 {
-  "id": "./",
-  "name": "POD Retur Editor",
+  "id": "./?source=pwa",
+  "name": "POD Retur by Mitchell",
   "short_name": "POD Retur",
   "start_url": "./index.html",
   "scope": "./",
@@ -8,15 +8,8 @@
   "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#dc2626",
-  "description": "Utilitas penyesuaian header kontak dan waktu pada screenshot bukti chat POD Retur",
-  "categories": ["utilities", "productivity"],
+  "description": "Tool auto-replace header POD Retur J&T",
   "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
